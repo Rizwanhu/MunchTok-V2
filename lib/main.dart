@@ -1,9 +1,11 @@
 import 'package:app/screens/splash_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter_stripe/flutter_stripe.dart';
 import 'firebase_options.dart';
 
 // Screens are routed by AppRoot
@@ -38,7 +40,13 @@ Future<void> main() async {
     anonKey: dotenv.env['SUPABASE_ANON_KEY'] ?? 'REMOVED',
   );
 
-  // 5. Initialize Messaging (Push Notifications)
+  // 5. Initialize Stripe (Only on Mobile, as flutter_stripe doesn't support Web out of the box without extra setup)
+  if (!kIsWeb) {
+    Stripe.publishableKey = dotenv.env['STRIPE_PUBLISHABLE_KEY'] ?? 'pk_test_your_key_here';
+    await Stripe.instance.applySettings();
+  }
+
+  // 6. Initialize Messaging (Push Notifications)
   final messagingService = MessagingService();
   await messagingService.initialize();
 

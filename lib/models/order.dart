@@ -8,6 +8,8 @@ class Order {
     required this.createdAt,
     this.dropoffLat,
     this.dropoffLng,
+    this.courierLat,
+    this.courierLng,
   });
 
   final String id;
@@ -18,6 +20,8 @@ class Order {
   final DateTime createdAt;
   final double? dropoffLat;
   final double? dropoffLng;
+  final double? courierLat;
+  final double? courierLng;
 
   factory Order.fromJson(Map<String, dynamic> json) {
     return Order(
@@ -28,6 +32,8 @@ class Order {
       totalAmount: (json['total_amount'] as num?) ?? 0,
       dropoffLat: (json['dropoff_lat'] as num?)?.toDouble(),
       dropoffLng: (json['dropoff_lng'] as num?)?.toDouble(),
+      courierLat: (json['courier_lat'] as num?)?.toDouble(),
+      courierLng: (json['courier_lng'] as num?)?.toDouble(),
       createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()) ??
           DateTime.fromMillisecondsSinceEpoch(0),
     );

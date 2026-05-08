@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../bloc/cart_cubit.dart';
 import '../../bloc/cart_state.dart';
 import '../../services/orders_service.dart';
+import '../../services/payment_service.dart';
 import 'order_confirmation_screen.dart';
 
 class CheckoutScreen extends StatefulWidget {
@@ -36,6 +37,34 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     setState(() => _busy = true);
     try {
+      final total = cart.subtotal + _deliveryFee + _serviceFee;
+
+      // 1. Initialize Stripe Payment Sheet
+      final paymentService = PaymentService.instance;
+      final isReady = await paymentService.initPaymentSheet(total);
+
+      if (!isReady) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not initialize payment. Ensure Stripe Edge Function is deployed.')),
+        );
+        setState(() => _busy = false);
+        return;
+      }
+
+      // 2. Present Payment Sheet
+      final paymentSuccess = await paymentService.presentPaymentSheet();
+      
+      if (!paymentSuccess) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Payment failed or was canceled.')),
+        );
+        setState(() => _busy = false);
+        return;
+      }
+
+      // 3. If payment is successful, create the order in Supabase
       // Demo defaults (until location flow is implemented)
       const demoLat = 31.5204; // Lahore
       const demoLng = 74.3587;

@@ -69,5 +69,36 @@ class OrdersQueryService {
     await _db.removeChannel(channel);
     await controller.close();
   }
+
+  Stream<Order?> watchOrder(String orderId) async* {
+    final fetchSingle = () async {
+      final row = await _db.from('orders').select().eq('id', orderId).maybeSingle();
+      if (row == null) return null;
+      return Order.fromJson(row);
+    };
+
+    yield await fetchSingle();
+
+    final controller = StreamController<Order?>();
+    final channel = _db
+        .channel('realtime:order_$orderId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'orders',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'id', value: orderId),
+          callback: (_) async {
+            try {
+              controller.add(await fetchSingle());
+            } catch (_) {}
+          },
+        )
+        .subscribe();
+
+    yield* controller.stream;
+
+    // Note: We don't unsubscribe here immediately because `yield*` blocks until the stream is done,
+    // but the caller might cancel the subscription. In a real app, you'd handle onCancel.
+  }
 }
 
