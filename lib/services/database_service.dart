@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class DatabaseService {
@@ -17,7 +18,7 @@ class DatabaseService {
       final imageUrl = _supabase.storage.from('avatars').getPublicUrl(path);
       return imageUrl;
     } catch (e) {
-      print('Error uploading profile image: $e');
+      debugPrint('Error uploading profile image: $e');
       return null;
     }
   }
@@ -35,7 +36,7 @@ class DatabaseService {
 
       await _supabase.from('profiles').upsert(updates);
     } catch (e) {
-      print('Error saving profile: $e');
+      debugPrint('Error saving profile: $e');
       rethrow;
     }
   }
@@ -50,7 +51,7 @@ class DatabaseService {
           .maybeSingle();
       return data;
     } catch (e) {
-      print('Error getting profile: $e');
+      debugPrint('Error getting profile: $e');
       return null;
     }
   }

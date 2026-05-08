@@ -3,16 +3,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'firebase_options.dart';
 
-import 'screens/login_screen.dart';
-import 'screens/profile_screen.dart';
+// Screens are routed by AppRoot
 import 'bloc/app_state_cubit.dart';
 import 'bloc/app_state_state.dart';
+import 'bloc/cart_cubit.dart';
 import 'services/cache_service.dart';
 import 'theme/app_theme.dart';
 import 'services/messaging_service.dart';
+import 'app_root.dart';
 
 Future<void> main() async {
 
@@ -45,16 +45,19 @@ Future<void> main() async {
   await CacheService.instance.init();
 
   runApp(
-    BlocProvider(
-      create: (_) {
-        final cubit = AppStateCubit();
-        Future.microtask(cubit.initialize);
-        return cubit;
-      },
+    MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) {
+            final cubit = AppStateCubit();
+            Future.microtask(cubit.initialize);
+            return cubit;
+          },
+        ),
+        BlocProvider(create: (_) => CartCubit()),
+      ],
       child: BlocBuilder<AppStateCubit, AppStateState>(
-        builder: (context, state) {
-          return MyApp(themeMode: state.themeMode);
-        },
+        builder: (context, state) => MyApp(themeMode: state.themeMode),
       ),
     ),
   );
@@ -73,20 +76,7 @@ class MyApp extends StatelessWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(), // Teammate's work kept
       themeMode: themeMode,
-      home: StreamBuilder<firebase_auth.User?>( // Your Auth logic kept
-        stream: firebase_auth.FirebaseAuth.instance.authStateChanges(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
-            );
-          }
-          if (snapshot.hasData && snapshot.data != null) {
-            return const ProfileScreen();
-          }
-          return const LoginScreen();
-        },
-      ),
+      home: const AppRoot(),
     );
   }
 }
