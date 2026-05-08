@@ -1,21 +1,36 @@
-import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:flutter/foundation.dart';
-import 'package:google_sign_in/google_sign_in.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class AuthService {
-  final firebase_auth.FirebaseAuth _auth = firebase_auth.FirebaseAuth.instance;
-  final GoogleSignIn _googleSignIn = GoogleSignIn();
+  final SupabaseClient _supabase = Supabase.instance.client;
 
   // Get current user
-  firebase_auth.User? get currentUser => _auth.currentUser;
+  User? get currentUser => _supabase.auth.currentUser;
 
   // Stream of auth state changes
-  Stream<firebase_auth.User?> get authStateChanges => _auth.authStateChanges();
+  Stream<AuthState> get authStateChanges => _supabase.auth.onAuthStateChange;
+
+  // Email Sign Up (Passes role and name to Supabase Auth metadata)
+  Future<AuthResponse> signUpWithEmail(String email, String password, String role, String name) async {
+    try {
+      return await _supabase.auth.signUp(
+        email: email,
+        password: password,
+        data: {
+          'role': role,
+          'name': name,
+        },
+      );
+    } catch (e) {
+      debugPrint('Error signing up with email: $e');
+      rethrow;
+    }
+  }
 
   // Email Login
-  Future<firebase_auth.UserCredential?> signInWithEmail(String email, String password) async {
+  Future<AuthResponse> signInWithEmail(String email, String password) async {
     try {
-      return await _auth.signInWithEmailAndPassword(
+      return await _supabase.auth.signInWithPassword(
         email: email,
         password: password,
       );
@@ -25,24 +40,14 @@ class AuthService {
     }
   }
 
-  // Google Sign-In
-  Future<firebase_auth.UserCredential?> signInWithGoogle() async {
+  // Google Sign-In (via Supabase)
+  Future<void> signInWithGoogle() async {
     try {
-      // Trigger the authentication flow
-      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
-      if (googleUser == null) return null; // User canceled
-
-      // Obtain the auth details from the request
-      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
-
-      // Create a new credential
-      final firebase_auth.AuthCredential credential = firebase_auth.GoogleAuthProvider.credential(
-        accessToken: googleAuth.accessToken,
-        idToken: googleAuth.idToken,
+      await _supabase.auth.signInWithOAuth(
+        OAuthProvider.google,
+        // Update this redirect URL later when you configure deep linking
+        redirectTo: 'io.supabase.coderush://login-callback/', 
       );
-
-      // Once signed in, return the UserCredential
-      return await _auth.signInWithCredential(credential);
     } catch (e) {
       debugPrint('Error signing in with Google: $e');
       rethrow;
@@ -52,7 +57,7 @@ class AuthService {
   // Password Reset
   Future<void> resetPassword(String email) async {
     try {
-      await _auth.sendPasswordResetEmail(email: email);
+      await _supabase.auth.resetPasswordForEmail(email);
     } catch (e) {
       debugPrint('Error resetting password: $e');
       rethrow;
@@ -62,8 +67,7 @@ class AuthService {
   // Logout
   Future<void> signOut() async {
     try {
-      await _googleSignIn.signOut();
-      await _auth.signOut();
+      await _supabase.auth.signOut();
     } catch (e) {
       debugPrint('Error signing out: $e');
       rethrow;

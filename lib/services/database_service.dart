@@ -6,52 +6,45 @@ class DatabaseService {
   final SupabaseClient _supabase = Supabase.instance.client;
 
   // Upload image to Supabase Storage and return URL
-  Future<String?> uploadProfileImage(String userId, File imageFile) async {
+  Future<String?> uploadImage(String bucket, String path, File imageFile) async {
     try {
-      final fileName = '$userId-${DateTime.now().millisecondsSinceEpoch}.jpg';
-      final path = 'avatars/$fileName';
-
-      // Upload to 'avatars' bucket
-      await _supabase.storage.from('avatars').upload(path, imageFile);
-
-      // Get public URL
-      final imageUrl = _supabase.storage.from('avatars').getPublicUrl(path);
-      return imageUrl;
+      await _supabase.storage.from(bucket).upload(path, imageFile);
+      return _supabase.storage.from(bucket).getPublicUrl(path);
     } catch (e) {
-      debugPrint('Error uploading profile image: $e');
+      debugPrint('Error uploading image: $e');
       return null;
     }
   }
 
-  // Save profile data to Supabase
-  Future<void> saveProfile(String userId, {String? name, String? email, String? imageUrl}) async {
+  // Update user role or FCM token in our public.users table
+  Future<void> updateUser(String userId, {String? role, String? name, String? fcmToken}) async {
     try {
       final updates = {
-        'id': userId,
+        if (role != null) 'role': role,
         if (name != null) 'name': name,
-        if (email != null) 'email': email,
-        if (imageUrl != null) 'image_url': imageUrl,
-        'updated_at': DateTime.now().toIso8601String(),
+        if (fcmToken != null) 'fcm_token': fcmToken,
       };
 
-      await _supabase.from('profiles').upsert(updates);
+      if (updates.isNotEmpty) {
+        await _supabase.from('users').update(updates).eq('id', userId);
+      }
     } catch (e) {
-      debugPrint('Error saving profile: $e');
+      debugPrint('Error updating user: $e');
       rethrow;
     }
   }
 
-  // Get profile data
-  Future<Map<String, dynamic>?> getProfile(String userId) async {
+  // Get user data
+  Future<Map<String, dynamic>?> getUser(String userId) async {
     try {
       final data = await _supabase
-          .from('profiles')
+          .from('users')
           .select()
           .eq('id', userId)
           .maybeSingle();
       return data;
     } catch (e) {
-      debugPrint('Error getting profile: $e');
+      debugPrint('Error getting user: $e');
       return null;
     }
   }
