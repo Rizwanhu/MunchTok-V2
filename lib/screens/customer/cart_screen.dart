@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../bloc/cart_cubit.dart';
 import '../../bloc/cart_state.dart';
+import '../../models/order.dart';
+import '../../services/orders_query_service.dart';
 import 'checkout_screen.dart';
 
 class CartScreen extends StatelessWidget {
@@ -10,6 +13,8 @@ class CartScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final customerId = Supabase.instance.client.auth.currentUser?.id;
+
     return BlocBuilder<CartCubit, CartState>(
       builder: (context, state) {
         if (state.items.isEmpty) {
@@ -28,46 +33,56 @@ class CartScreen extends StatelessWidget {
               ),
             ],
           ),
-          body: ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: state.items.length + 1,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
-            itemBuilder: (context, i) {
-              if (i == state.items.length) {
-                return _TotalsCard(subtotal: state.subtotal);
-              }
+          body: Column(
+            children: [
+              if (customerId != null) _ActiveOrderBanner(customerId: customerId),
+              Expanded(
+                child: ListView.separated(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: state.items.length + 1,
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  itemBuilder: (context, i) {
+                    if (i == state.items.length) {
+                      return _TotalsCard(
+                        subtotal: state.subtotal,
+                        isLoggedIn: customerId != null,
+                      );
+                    }
 
-              final item = state.items[i];
-              return Material(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                    final item = state.items[i];
+                    return Material(
+                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
                           children: [
-                            Text(
-                              item.dish.name,
-                              style: Theme.of(context).textTheme.titleMedium,
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item.dish.name,
+                                    style: Theme.of(context).textTheme.titleMedium,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text('Rs ${item.dish.price}'),
+                                ],
+                              ),
                             ),
-                            const SizedBox(height: 4),
-                            Text('Rs ${item.dish.price}'),
+                            _QtyStepper(
+                              quantity: item.quantity,
+                              onMinus: () => context.read<CartCubit>().decrement(item.dish.id),
+                              onPlus: () => context.read<CartCubit>().increment(item.dish.id),
+                            ),
                           ],
                         ),
                       ),
-                      _QtyStepper(
-                        quantity: item.quantity,
-                        onMinus: () => context.read<CartCubit>().decrement(item.dish.id),
-                        onPlus: () => context.read<CartCubit>().increment(item.dish.id),
-                      ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
-              );
-            },
+              ),
+            ],
           ),
         );
       },
@@ -99,9 +114,13 @@ class _QtyStepper extends StatelessWidget {
 }
 
 class _TotalsCard extends StatelessWidget {
-  const _TotalsCard({required this.subtotal});
+  const _TotalsCard({
+    required this.subtotal,
+    required this.isLoggedIn,
+  });
 
   final num subtotal;
+  final bool isLoggedIn;
 
   @override
   Widget build(BuildContext context) {
@@ -130,6 +149,12 @@ class _TotalsCard extends StatelessWidget {
               height: 48,
               child: FilledButton(
                 onPressed: () {
+                  if (!isLoggedIn) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Please log in to continue checkout')),
+                    );
+                    return;
+                  }
                   Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const CheckoutScreen()),
                   );
@@ -143,6 +168,47 @@ class _TotalsCard extends StatelessWidget {
     );
   }
 }
+
+class _ActiveOrderBanner extends StatelessWidget {
+  const _ActiveOrderBanner({required this.customerId});
+
+  final String customerId;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<Order>>(
+      stream: OrdersQueryService.instance.watchLatest(customerId: customerId, limit: 1),
+      builder: (context, snap) {
+        final orders = snap.data ?? const <Order>[];
+        if (orders.isEmpty) return const SizedBox.shrink();
+
+        final latest = orders.first;
+        if (latest.status == 'delivered' || latest.status == 'cancelled') {
+          return const SizedBox.shrink();
+        }
+
+        return Container(
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.secondaryContainer,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            'Latest order ${_shortId(latest.id)} is ${latest.status.replaceAll('_', ' ')}',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSecondaryContainer,
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+String _shortId(String id) => id.length <= 6 ? id : id.substring(id.length - 6);
 
 class _Row extends StatelessWidget {
   const _Row({required this.label, required this.value, this.bold = false});
