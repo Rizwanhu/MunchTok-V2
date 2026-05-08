@@ -1,4 +1,3 @@
-import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../bloc/cart_state.dart';
@@ -41,7 +40,7 @@ class OrdersService {
     num deliveryFee = 150,
     num serviceFee = 30,
   }) async {
-    final user = firebase_auth.FirebaseAuth.instance.currentUser;
+    final user = _db.auth.currentUser;
     if (user == null) {
       throw StateError('Not logged in');
     }
@@ -58,7 +57,7 @@ class OrdersService {
     final inserted = await _db
         .from('orders')
         .insert({
-          'customer_id': user.uid,
+          'customer_id': user.id,
           'restaurant_id': restaurantId,
           'status': 'pending',
           'total_amount': total,
