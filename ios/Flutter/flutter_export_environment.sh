@@ -1,7 +1,12 @@
 #!/bin/sh
 # This is a generated file; do not edit or check into version control.
+<<<<<<< HEAD
 export "FLUTTER_ROOT=C:\Flutter"
 export "FLUTTER_APPLICATION_PATH=D:\app-development-keyboard-warriors"
+=======
+export "FLUTTER_ROOT=D:\flutter\flutter"
+export "FLUTTER_APPLICATION_PATH=C:\Users\FURQAN\Desktop\hackathon\keyboard\app"
+>>>>>>> 57da9019346db17ca050fc6a9faa6e451c9cd80d
 export "COCOAPODS_PARALLEL_CODE_SIGN=true"
 export "FLUTTER_TARGET=lib\main.dart"
 export "FLUTTER_BUILD_DIR=build"

@@ -12,7 +12,10 @@ import firebase_messaging
 import path_provider_foundation
 import shared_preferences_foundation
 import url_launcher_macos
+<<<<<<< HEAD
 import video_player_avfoundation
+=======
+>>>>>>> 57da9019346db17ca050fc6a9faa6e451c9cd80d
 
 func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
   AppLinksMacosPlugin.register(with: registry.registrar(forPlugin: "AppLinksMacosPlugin"))
@@ -22,5 +25,8 @@ func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
   PathProviderPlugin.register(with: registry.registrar(forPlugin: "PathProviderPlugin"))
   SharedPreferencesPlugin.register(with: registry.registrar(forPlugin: "SharedPreferencesPlugin"))
   UrlLauncherPlugin.register(with: registry.registrar(forPlugin: "UrlLauncherPlugin"))
+<<<<<<< HEAD
   FVPVideoPlayerPlugin.register(with: registry.registrar(forPlugin: "FVPVideoPlayerPlugin"))
+=======
+>>>>>>> 57da9019346db17ca050fc6a9faa6e451c9cd80d
 }

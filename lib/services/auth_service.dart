@@ -1,75 +1,181 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'app_prefs.dart';
+
 class AuthService {
-  final SupabaseClient _supabase = Supabase.instance.client;
 
-  // Get current user
-  User? get currentUser => _supabase.auth.currentUser;
+  final SupabaseClient _supabase =
+      Supabase.instance.client;
 
-  // Stream of auth state changes
-  Stream<AuthState> get authStateChanges => _supabase.auth.onAuthStateChange;
+  // ================= CURRENT USER =================
 
-  // Email Sign Up (Passes role and name to Supabase Auth metadata)
-  Future<AuthResponse> signUpWithEmail(String email, String password, String role, String name) async {
+  User? get currentUser =>
+      _supabase.auth.currentUser;
+
+  // ================= AUTH STREAM =================
+
+  Stream<AuthState> get authStateChanges =>
+      _supabase.auth.onAuthStateChange;
+
+  // ================= SIGN UP =================
+
+  Future<AuthResponse> signUpWithEmail(
+      String email,
+      String password,
+      String role,
+      String name,
+      ) async {
+
     try {
-      return await _supabase.auth.signUp(
+
+      final response =
+      await _supabase.auth.signUp(
+
         email: email,
         password: password,
+
         data: {
           'role': role,
           'name': name,
         },
       );
+
+      // SAVE ROLE LOCALLY
+      final parsedRole =
+      AppRole.tryParse(role);
+
+      if (parsedRole != null) {
+        await AppPrefs.setRole(parsedRole);
+      }
+
+      return response;
+
     } catch (e) {
-      debugPrint('Error signing up with email: $e');
+
+      debugPrint(
+        'Error signing up with email: $e',
+      );
+
       rethrow;
     }
   }
 
-  // Email Login
-  Future<AuthResponse> signInWithEmail(String email, String password) async {
+  // ================= LOGIN =================
+
+  Future<AppRole> signInWithEmail(
+      String email,
+      String password,
+      ) async {
+
     try {
-      return await _supabase.auth.signInWithPassword(
+
+      // LOGIN
+      final response =
+      await _supabase.auth
+          .signInWithPassword(
+
         email: email,
         password: password,
       );
+
+      final user =
+          response.user;
+
+      if (user == null) {
+        throw Exception(
+          'User not found.',
+        );
+      }
+
+      // GET ROLE FROM USER METADATA
+      final roleString =
+      user.userMetadata?['role'];
+
+      final role =
+      AppRole.tryParse(roleString);
+
+      if (role == null) {
+        throw Exception(
+          'Role not found.',
+        );
+      }
+
+      // SAVE ROLE LOCALLY
+      await AppPrefs.setRole(role);
+
+      return role;
+
     } catch (e) {
-      debugPrint('Error signing in with email: $e');
+
+      debugPrint(
+        'Error signing in with email: $e',
+      );
+
       rethrow;
     }
   }
 
-  // Google Sign-In (via Supabase)
+  // ================= GOOGLE LOGIN =================
+
   Future<void> signInWithGoogle() async {
+
     try {
+
       await _supabase.auth.signInWithOAuth(
         OAuthProvider.google,
-        // Update this redirect URL later when you configure deep linking
-        redirectTo: 'io.supabase.coderush://login-callback/', 
+
+        redirectTo:
+        'io.supabase.coderush://login-callback/',
       );
+
     } catch (e) {
-      debugPrint('Error signing in with Google: $e');
+
+      debugPrint(
+        'Error signing in with Google: $e',
+      );
+
       rethrow;
     }
   }
 
-  // Password Reset
-  Future<void> resetPassword(String email) async {
+  // ================= RESET PASSWORD =================
+
+  Future<void> resetPassword(
+      String email,
+      ) async {
+
     try {
-      await _supabase.auth.resetPasswordForEmail(email);
+
+      await _supabase.auth
+          .resetPasswordForEmail(email);
+
     } catch (e) {
-      debugPrint('Error resetting password: $e');
+
+      debugPrint(
+        'Error resetting password: $e',
+      );
+
       rethrow;
     }
   }
 
-  // Logout
+  // ================= LOGOUT =================
+
   Future<void> signOut() async {
+
     try {
+
       await _supabase.auth.signOut();
+
+      await AppPrefs.clearRole();
+
     } catch (e) {
-      debugPrint('Error signing out: $e');
+
+      debugPrint(
+        'Error signing out: $e',
+      );
+
       rethrow;
     }
   }

@@ -1,3 +1,4 @@
+import 'package:app/screens/splash_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -80,11 +81,11 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Hackathon Boilerplate',
+      title: '',
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(), // Teammate's work kept
       themeMode: themeMode,
-      home: const AppRoot(),
+      home: const SplashScreen(),
     );
   }
 }
