@@ -14,11 +14,18 @@ class OrdersQueryService {
   Future<List<Order>> fetchLatest({
     int limit = 50,
     String? restaurantId,
+    String? customerId,
   }) async {
     final base = _db.from('orders').select();
-    final filtered = (restaurantId != null && restaurantId.trim().isNotEmpty)
-        ? base.eq('restaurant_id', restaurantId.trim())
-        : base;
+
+    var filtered = base;
+    if (restaurantId != null && restaurantId.trim().isNotEmpty) {
+      filtered = filtered.eq('restaurant_id', restaurantId.trim());
+    }
+    if (customerId != null && customerId.trim().isNotEmpty) {
+      filtered = filtered.eq('customer_id', customerId.trim());
+    }
+
     final rows = await filtered
         .order('created_at', ascending: false)
         .limit(limit);
@@ -28,8 +35,13 @@ class OrdersQueryService {
   Stream<List<Order>> watchLatest({
     int limit = 50,
     String? restaurantId,
+    String? customerId,
   }) async* {
-    yield await fetchLatest(limit: limit, restaurantId: restaurantId);
+    yield await fetchLatest(
+      limit: limit,
+      restaurantId: restaurantId,
+      customerId: customerId,
+    );
 
     final controller = StreamController<List<Order>>();
     final channel = _db
@@ -41,7 +53,11 @@ class OrdersQueryService {
           callback: (_) async {
             try {
               controller.add(
-                await fetchLatest(limit: limit, restaurantId: restaurantId),
+                await fetchLatest(
+                  limit: limit,
+                  restaurantId: restaurantId,
+                  customerId: customerId,
+                ),
               );
             } catch (_) {}
           },

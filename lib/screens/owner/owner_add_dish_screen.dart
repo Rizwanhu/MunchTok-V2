@@ -88,11 +88,21 @@ class _OwnerAddDishScreenState extends State<OwnerAddDishScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Basics',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 12),
           TextField(
             controller: _name,
             decoration: const InputDecoration(
               labelText: 'Dish name',
-              border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 12),
@@ -101,7 +111,6 @@ class _OwnerAddDishScreenState extends State<OwnerAddDishScreen> {
             keyboardType: TextInputType.number,
             decoration: const InputDecoration(
               labelText: 'Price',
-              border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 12),
@@ -111,35 +120,74 @@ class _OwnerAddDishScreenState extends State<OwnerAddDishScreen> {
             maxLines: 5,
             decoration: const InputDecoration(
               labelText: 'Description',
-              border: OutlineInputBorder(),
+            ),
+          ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 12),
-          _Flags(
-            selected: _flags,
-            onToggle: (f) {
-              setState(() {
-                if (_flags.contains(f)) {
-                  _flags.remove(f);
-                } else {
-                  _flags.add(f);
-                }
-              });
-            },
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Dietary flags',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 10),
+                  _Flags(
+                    selected: _flags,
+                    onToggle: (f) {
+                      setState(() {
+                        if (_flags.contains(f)) {
+                          _flags.remove(f);
+                        } else {
+                          _flags.add(f);
+                        }
+                      });
+                    },
+                  ),
+                ],
+              ),
+            ),
           ),
           const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: _busy ? null : _pickMedia,
-            icon: const Icon(Icons.video_library),
-            label: Text(_file == null ? 'Pick video' : 'Change video'),
-          ),
-          if (_file != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Selected: ${_file!.path.split(Platform.pathSeparator).last}',
-              style: Theme.of(context).textTheme.bodySmall,
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Media',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _pickMedia,
+                    icon: const Icon(Icons.video_library),
+                    label: Text(_file == null ? 'Pick video' : 'Change video'),
+                  ),
+                  if (_file != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Selected: ${_file!.path.split(Platform.pathSeparator).last}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ] else ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Tip: vertical (9:16) videos look best in the feed.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ],
+              ),
             ),
-          ],
+          ),
           const SizedBox(height: 16),
           SizedBox(
             height: 48,
