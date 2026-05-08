@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../widgets/theme_mode_picker_card.dart';
 import '../../services/app_prefs.dart';
 import '../../services/auth_service.dart';
+import '../../app_root.dart';
 
 class OwnerProfileScreen extends StatefulWidget {
   const OwnerProfileScreen({super.key});
@@ -47,6 +48,11 @@ class _OwnerProfileScreenState extends State<OwnerProfileScreen> {
 
   Future<void> _logout() async {
     await _auth.signOut();
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const AppRoot()),
+      (_) => false,
+    );
   }
 
   @override

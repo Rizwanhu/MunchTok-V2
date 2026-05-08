@@ -1,9 +1,9 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import '../app_root.dart';
 import '../services/auth_service.dart';
 import '../services/database_service.dart';
-import 'login_screen.dart';
 import '../widgets/theme_mode_picker_card.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -108,8 +108,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _handleLogout() async {
     await _authService.signOut();
     if (mounted) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const AppRoot()),
+        (_) => false,
       );
     }
   }
