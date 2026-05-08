@@ -13,7 +13,6 @@ import 'bloc/cart_cubit.dart';
 import 'services/cache_service.dart';
 import 'theme/app_theme.dart';
 import 'services/messaging_service.dart';
-import 'app_root.dart';
 
 Future<void> main() async {
 

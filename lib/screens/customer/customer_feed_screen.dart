@@ -2,7 +2,6 @@ import 'package:app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import 'cart_screen.dart';
 import 'customer_search_results_screen.dart';
 
 // Mock data for demonstration
@@ -110,7 +109,7 @@ class CustomerFeedScreen extends StatefulWidget {
 class _CustomerFeedScreenState extends State<CustomerFeedScreen> {
   final PageController _pageController = PageController();
   int _currentIndex = 0;
-  int _cartCount = 2;
+  final int _cartCount = 2;
   bool _isMuted = false;
   bool _isLiked = false;
 
@@ -312,7 +311,6 @@ class _DishVideoCardState extends State<_DishVideoCard>
   @override
   Widget build(BuildContext context) {
     final dish = widget.dish;
-    final size = MediaQuery.of(context).size;
 
     return GestureDetector(
       onDoubleTap: _handleDoubleTap,
