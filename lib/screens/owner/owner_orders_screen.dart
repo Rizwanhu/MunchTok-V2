@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/order.dart';
+import '../../services/app_prefs.dart';
 import '../../services/orders_query_service.dart';
 import 'owner_order_detail_screen.dart';
 
@@ -12,14 +13,18 @@ class OwnerOrdersScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Orders')),
       body: StreamBuilder<List<Order>>(
-        stream: OrdersQueryService.instance.watchLatest(),
+        stream: OrdersQueryService.instance.watchLatest(
+          restaurantId: AppPrefs.ownerRestaurantId,
+        ),
         builder: (context, snap) {
           if (!snap.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
           final orders = snap.data ?? const [];
           if (orders.isEmpty) {
-            return const Center(child: Text('No incoming orders'));
+            return const Center(
+              child: Text('No incoming orders (check Restaurant ID in Profile)'),
+            );
           }
 
           return ListView.separated(

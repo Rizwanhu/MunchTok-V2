@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/dish.dart';
+import '../../services/app_prefs.dart';
 import '../../services/owner_menu_service.dart';
 import 'owner_add_dish_screen.dart';
 
@@ -12,7 +13,8 @@ class OwnerMenuScreen extends StatefulWidget {
 }
 
 class _OwnerMenuScreenState extends State<OwnerMenuScreen> {
-  final _restaurantId = TextEditingController();
+  final _restaurantId =
+      TextEditingController(text: AppPrefs.ownerRestaurantId ?? '');
   Future<List<Dish>>? _future;
 
   @override
@@ -24,6 +26,7 @@ class _OwnerMenuScreenState extends State<OwnerMenuScreen> {
   void _load() {
     final id = _restaurantId.text.trim();
     if (id.isEmpty) return;
+    AppPrefs.setOwnerRestaurantId(id);
     setState(() {
       _future = OwnerMenuService.instance.fetchByRestaurant(id);
     });
