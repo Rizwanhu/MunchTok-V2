@@ -10,7 +10,6 @@ import 'screens/login_screen.dart';
 import 'screens/profile_screen.dart';
 import 'bloc/app_state_cubit.dart';
 import 'bloc/app_state_state.dart';
-import 'screens/home_screen.dart';
 import 'services/cache_service.dart';
 import 'theme/app_theme.dart';
 import 'services/messaging_service.dart';
@@ -43,10 +42,8 @@ Future<void> main() async {
   final messagingService = MessagingService();
   await messagingService.initialize();
 
-  runApp(const MyApp());
-  
-  await dotenv.load(fileName: '.env');
   await CacheService.instance.init();
+
   runApp(
     BlocProvider(
       create: (_) {
@@ -60,7 +57,8 @@ Future<void> main() async {
         },
       ),
     ),
-  );}
+  );
+}
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key, required this.themeMode});
@@ -74,7 +72,7 @@ class MyApp extends StatelessWidget {
       title: 'Hackathon Boilerplate',
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(), // Teammate's work kept
-      themeMode: ThemeMode.system, // Teammate's work kept
+      themeMode: themeMode,
       home: StreamBuilder<firebase_auth.User?>( // Your Auth logic kept
         stream: firebase_auth.FirebaseAuth.instance.authStateChanges(),
         builder: (context, snapshot) {
