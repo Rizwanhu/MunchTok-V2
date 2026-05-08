@@ -2,6 +2,9 @@ import 'package:app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'cart_screen.dart';
+import 'customer_search_results_screen.dart';
+
 // Mock data for demonstration
 final List<Map<String, dynamic>> _mockDishes = [
   {
@@ -91,14 +94,20 @@ final List<Map<String, dynamic>> _mockDishes = [
   },
 ];
 
-class DiscoveryFeedScreen extends StatefulWidget {
-  const DiscoveryFeedScreen({super.key});
+class CustomerFeedScreen extends StatefulWidget {
+  const CustomerFeedScreen({
+    super.key,
+    required this.onOpenCartTab,
+  });
+
+  /// Switches the `CustomerShell` tab to Cart.
+  final VoidCallback onOpenCartTab;
 
   @override
-  State<DiscoveryFeedScreen> createState() => _DiscoveryFeedScreenState();
+  State<CustomerFeedScreen> createState() => _CustomerFeedScreenState();
 }
 
-class _DiscoveryFeedScreenState extends State<DiscoveryFeedScreen> {
+class _CustomerFeedScreenState extends State<CustomerFeedScreen> {
   final PageController _pageController = PageController();
   int _currentIndex = 0;
   int _cartCount = 2;
@@ -163,7 +172,6 @@ class _DiscoveryFeedScreenState extends State<DiscoveryFeedScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: _buildBottomNav(),
     );
   }
 
@@ -195,7 +203,7 @@ class _DiscoveryFeedScreenState extends State<DiscoveryFeedScreen> {
       actions: [
         // Cart button
         GestureDetector(
-          onTap: () => Navigator.pushNamed(context, '/customer/cart'),
+          onTap: () => widget.onOpenCartTab(),
           child: Stack(
             children: [
               Container(
@@ -232,7 +240,13 @@ class _DiscoveryFeedScreenState extends State<DiscoveryFeedScreen> {
         ),
         // Search button
         GestureDetector(
-          onTap: () => Navigator.pushNamed(context, '/customer/search'),
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const CustomerSearchResultsScreen(initialQuery: ''),
+              ),
+            );
+          },
           child: Container(
             margin: const EdgeInsets.only(right: 16),
             padding: const EdgeInsets.all(10),
@@ -241,48 +255,6 @@ class _DiscoveryFeedScreenState extends State<DiscoveryFeedScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildBottomNav() {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface.withOpacity(0.95),
-        border: const Border(
-            top: BorderSide(color: AppColors.border, width: 0.5)),
-      ),
-      child: BottomNavigationBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        currentIndex: 0,
-        type: BottomNavigationBarType.fixed,
-        selectedLabelStyle:
-        GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w700),
-        unselectedLabelStyle:
-        GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w500),
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.play_circle_outline_rounded),
-            activeIcon: Icon(Icons.play_circle_rounded),
-            label: 'Feed',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.explore_outlined),
-            activeIcon: Icon(Icons.explore_rounded),
-            label: 'Explore',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.receipt_long_outlined),
-            activeIcon: Icon(Icons.receipt_long_rounded),
-            label: 'Orders',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline_rounded),
-            activeIcon: Icon(Icons.person_rounded),
-            label: 'Profile',
-          ),
-        ],
-      ),
     );
   }
 }

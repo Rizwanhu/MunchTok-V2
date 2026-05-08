@@ -18,7 +18,9 @@ class _CustomerShellState extends State<CustomerShell> {
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
-      const CustomerFeedScreen(),
+      CustomerFeedScreen(
+        onOpenCartTab: () => setState(() => _index = 1),
+      ),
       const CartScreen(),
       const CustomerOrdersScreen(),
       const ProfileScreen(),
