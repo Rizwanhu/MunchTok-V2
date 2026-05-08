@@ -24,6 +24,28 @@ class CustomerOrdersScreen extends StatelessWidget {
       body: StreamBuilder<List<Order>>(
         stream: OrdersQueryService.instance.watchLatest(customerId: customerId),
         builder: (context, snap) {
+          if (snap.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.error_outline, size: 48),
+                    const SizedBox(height: 10),
+                    const Text('Could not load orders'),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${snap.error}',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
           if (!snap.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
