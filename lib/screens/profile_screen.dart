@@ -34,17 +34,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return;
     }
 
-    final data = await _databaseService.getProfile(user.uid);
+    final data = await _databaseService.getUser(user.id);
     
-    // If no profile exists, let's create a basic one from Firebase auth data
+    // If no profile exists, let's create a basic one from auth data
     if (data == null) {
-      await _databaseService.saveProfile(
-        user.uid,
-        name: user.displayName ?? 'New User',
-        email: user.email,
-        imageUrl: user.photoURL,
+      final metadata = user.userMetadata;
+      final name = (metadata != null && metadata.containsKey('name')) 
+          ? metadata['name'].toString() 
+          : 'New User';
+          
+      await _databaseService.updateUser(
+        user.id,
+        name: name,
       );
-      final newData = await _databaseService.getProfile(user.uid);
+      final newData = await _databaseService.getUser(user.id);
       if (mounted) {
         setState(() {
           _profileData = newData;
@@ -72,10 +75,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() => _isUploading = true);
 
       final file = File(image.path);
-      final imageUrl = await _databaseService.uploadProfileImage(user.uid, file);
+      final fileName = '${user.id}-${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final path = 'avatars/$fileName';
+      
+      final imageUrl = await _databaseService.uploadImage('avatars', path, file);
 
       if (imageUrl != null) {
-        await _databaseService.saveProfile(user.uid, imageUrl: imageUrl);
+        // Note: Assuming you add an 'image_url' column to 'users' table later if you want to save this.
+        // For now we just upload it. If you want to save it, you'd need to add that column to the users table
+        // and update the updateUser method in DatabaseService to accept it.
+        
         await _loadProfile(); // Reload to show new image
         
         if (mounted) {
@@ -113,8 +122,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
 
     final String name = _profileData?['name'] ?? 'Unknown';
-    final String email = _profileData?['email'] ?? 'Unknown';
-    final String? imageUrl = _profileData?['image_url'];
+    final String email = _authService.currentUser?.email ?? 'Unknown';
+    final String? imageUrl = _profileData?['image_url']; // Will be null unless you add it to the DB schema
 
     return Scaffold(
       appBar: AppBar(
@@ -167,8 +176,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text(
                 email,
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: Colors.grey.shade600,
-                    ),
+                  color: Colors.grey.shade600,
+                ),
               ),
             ],
           ),

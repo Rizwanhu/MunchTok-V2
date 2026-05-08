@@ -1,5 +1,5 @@
-import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'models/app_role.dart';
 import 'screens/customer/customer_shell.dart';
@@ -54,10 +54,10 @@ class _AppRootState extends State<AppRoot> {
   Widget build(BuildContext context) {
     _maybeShowOnboarding();
 
-    return StreamBuilder<firebase_auth.User?>(
-      stream: firebase_auth.FirebaseAuth.instance.authStateChanges(),
+    return StreamBuilder<AuthState>(
+      stream: Supabase.instance.client.auth.onAuthStateChange,
       builder: (context, authSnap) {
-        final user = authSnap.data;
+        final session = authSnap.data?.session;
 
         if (authSnap.connectionState == ConnectionState.waiting) {
           return const Scaffold(
@@ -65,7 +65,7 @@ class _AppRootState extends State<AppRoot> {
           );
         }
 
-        if (user == null) {
+        if (session == null) {
           return const LoginScreen();
         }
 
