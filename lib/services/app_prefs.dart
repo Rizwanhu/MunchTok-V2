@@ -34,5 +34,55 @@ class AppPrefs {
 
   static Future<void> clearOwnerRestaurantId() =>
       CacheService.instance.remove(_ownerRestaurantIdKey);
+
+
+}
+enum AppRole {
+  customer,
+  owner;
+
+  // Convert string -> AppRole
+  static AppRole? tryParse(String? value) {
+
+    if (value == null) return null;
+
+    switch (value.toLowerCase()) {
+
+      case 'customer':
+        return AppRole.customer;
+
+      case 'owner':
+        return AppRole.owner;
+
+      default:
+        return null;
+    }
+  }
+
+  // Nice display label
+  String get label {
+
+    switch (this) {
+
+      case AppRole.customer:
+        return 'Customer';
+
+      case AppRole.owner:
+        return 'Restaurant Owner';
+    }
+  }
+
+  // Database/cache value
+  String get value {
+
+    switch (this) {
+
+      case AppRole.customer:
+        return 'customer';
+
+      case AppRole.owner:
+        return 'owner';
+    }
+  }
 }
 
