@@ -49,30 +49,6 @@ class AIService {
     throw lastException ?? Exception('All models failed without returning a message.');
   }
 
-  Future<Map<String, dynamic>> parseMenuSearch(String query) async {
-    final prompt = '''
-You are a food delivery search assistant. The user searched for: "$query"
-Extract the search filters and return ONLY a valid JSON object. Do not include markdown formatting like ```json.
-The JSON must have this exact structure:
-{
-  "dietary_flags": ["vegetarian", "vegan", "gluten-free", "spicy"], 
-  "cuisine": "string or null",
-  "max_price": 500
-}
-Note: Only include dietary_flags if they are mentioned. max_price should be a number or null.
-''';
-    
-    final response = await generateText(prompt);
-    try {
-      // Clean up markdown if the LLM ignored instructions
-      final cleanJson = response.replaceAll('```json', '').replaceAll('```', '').trim();
-      return jsonDecode(cleanJson) as Map<String, dynamic>;
-    } catch (e) {
-      debugPrint('Failed to parse AI JSON: $e');
-      return {};
-    }
-  }
-
   Future<String?> _callModelWithRetries(String model, String prompt,
       {int maxTokens = 512, int retries = 2}) async {
     int attempt = 0;

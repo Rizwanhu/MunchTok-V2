@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../models/order.dart';
-import '../../services/app_prefs.dart';
 import '../../services/orders_query_service.dart';
 import 'owner_order_detail_screen.dart';
 
@@ -10,64 +9,17 @@ class OwnerOrdersScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final restaurantId = AppPrefs.ownerRestaurantId;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Orders'),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(34),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                restaurantId == null || restaurantId.trim().isEmpty
-                    ? 'Set Restaurant ID in Profile to filter orders'
-                    : 'Restaurant: ${_shortId(restaurantId)}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          ),
-        ),
-      ),
+      appBar: AppBar(title: const Text('Orders')),
       body: StreamBuilder<List<Order>>(
-        stream: OrdersQueryService.instance.watchLatest(
-          restaurantId: restaurantId,
-        ),
+        stream: OrdersQueryService.instance.watchLatest(),
         builder: (context, snap) {
           if (!snap.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
           final orders = snap.data ?? const [];
           if (orders.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.inbox_outlined,
-                      size: 56,
-                      color: Theme.of(context).colorScheme.outline,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'No incoming orders',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      restaurantId == null || restaurantId.trim().isEmpty
-                          ? 'Go to Profile and set your Restaurant ID.'
-                          : 'When customers place orders, they will appear here in real-time.',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                  ],
-                ),
-              ),
-            );
+            return const Center(child: Text('No incoming orders'));
           }
 
           return ListView.separated(
@@ -76,9 +28,11 @@ class OwnerOrdersScreen extends StatelessWidget {
             separatorBuilder: (_, __) => const SizedBox(height: 12),
             itemBuilder: (context, i) {
               final o = orders[i];
-              return Card(
+              return Material(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(12),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(12),
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(
@@ -87,18 +41,9 @@ class OwnerOrdersScreen extends StatelessWidget {
                     );
                   },
                   child: Padding(
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(12),
                     child: Row(
                       children: [
-                        CircleAvatar(
-                          backgroundColor: Theme.of(context)
-                              .colorScheme
-                              .secondaryContainer,
-                          foregroundColor:
-                              Theme.of(context).colorScheme.onSecondaryContainer,
-                          child: const Icon(Icons.receipt_long),
-                        ),
-                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -108,10 +53,7 @@ class OwnerOrdersScreen extends StatelessWidget {
                                 style: Theme.of(context).textTheme.titleMedium,
                               ),
                               const SizedBox(height: 4),
-                              Text(
-                                'Total: Rs ${o.totalAmount}',
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
+                              Text('Total: Rs ${o.totalAmount}'),
                             ],
                           ),
                         ),
@@ -138,15 +80,15 @@ class _StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final (bg, fg, icon) = switch (status) {
-      'pending' => (cs.secondaryContainer, cs.onSecondaryContainer, Icons.schedule),
-      'confirmed' => (cs.primaryContainer, cs.onPrimaryContainer, Icons.check_circle),
-      'preparing' => (cs.tertiaryContainer, cs.onTertiaryContainer, Icons.soup_kitchen),
-      'ready' => (cs.primaryContainer, cs.onPrimaryContainer, Icons.restaurant),
-      'out_for_delivery' => (cs.secondaryContainer, cs.onSecondaryContainer, Icons.delivery_dining),
-      'delivered' => (cs.primaryContainer, cs.onPrimaryContainer, Icons.done_all),
-      'cancelled' => (cs.errorContainer, cs.onErrorContainer, Icons.cancel),
-      _ => (cs.surfaceContainerHighest, cs.onSurface, Icons.info_outline),
+    final bg = switch (status) {
+      'pending' => cs.secondaryContainer,
+      'confirmed' => cs.primaryContainer,
+      'preparing' => cs.tertiaryContainer,
+      'ready' => cs.primaryContainer,
+      'out_for_delivery' => cs.secondaryContainer,
+      'delivered' => cs.primaryContainer,
+      'cancelled' => cs.errorContainer,
+      _ => cs.surfaceContainerHighest,
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -154,20 +96,7 @@ class _StatusChip extends StatelessWidget {
         color: bg,
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: fg),
-          const SizedBox(width: 6),
-          Text(
-            status.replaceAll('_', ' '),
-            style: Theme.of(context)
-                .textTheme
-                .labelMedium
-                ?.copyWith(color: fg, fontWeight: FontWeight.w700),
-          ),
-        ],
-      ),
+      child: Text(status),
     );
   }
 }

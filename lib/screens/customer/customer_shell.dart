@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'cart_screen.dart';
 import 'customer_feed_screen.dart';
-import 'customer_orders_screen.dart';
-import '../profile_screen.dart';
 
 class CustomerShell extends StatefulWidget {
   const CustomerShell({super.key});
@@ -18,10 +16,10 @@ class _CustomerShellState extends State<CustomerShell> {
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
-      const CustomerFeedScreen(),
+      // const CustomerFeedScreen(),
       const CartScreen(),
-      const CustomerOrdersScreen(),
-      const ProfileScreen(),
+      const Placeholder(), // TODO: Orders / tracking
+      const Placeholder(), // TODO: Profile
     ];
 
     return Scaffold(

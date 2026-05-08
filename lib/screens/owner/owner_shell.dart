@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'owner_orders_screen.dart';
 import 'owner_menu_screen.dart';
-import 'owner_profile_screen.dart';
 
 class OwnerShell extends StatefulWidget {
   const OwnerShell({super.key});
@@ -19,7 +18,7 @@ class _OwnerShellState extends State<OwnerShell> {
     final pages = <Widget>[
       const OwnerOrdersScreen(),
       const OwnerMenuScreen(),
-      const OwnerProfileScreen(),
+      const Placeholder(), // TODO: Profile
     ];
 
     return Scaffold(

@@ -11,37 +11,17 @@ class OrdersQueryService {
 
   SupabaseClient get _db => Supabase.instance.client;
 
-  Future<List<Order>> fetchLatest({
-    int limit = 50,
-    String? restaurantId,
-    String? customerId,
-  }) async {
-    final base = _db.from('orders').select();
-
-    var filtered = base;
-    if (restaurantId != null && restaurantId.trim().isNotEmpty) {
-      filtered = filtered.eq('restaurant_id', restaurantId.trim());
-    }
-    if (customerId != null && customerId.trim().isNotEmpty) {
-      filtered = filtered.eq('customer_id', customerId.trim());
-    }
-
-    final rows = await filtered
+  Future<List<Order>> fetchLatest({int limit = 50}) async {
+    final rows = await _db
+        .from('orders')
+        .select()
         .order('created_at', ascending: false)
         .limit(limit);
     return (rows as List).map((e) => Order.fromJson(e)).toList();
   }
 
-  Stream<List<Order>> watchLatest({
-    int limit = 50,
-    String? restaurantId,
-    String? customerId,
-  }) async* {
-    yield await fetchLatest(
-      limit: limit,
-      restaurantId: restaurantId,
-      customerId: customerId,
-    );
+  Stream<List<Order>> watchLatest({int limit = 50}) async* {
+    yield await fetchLatest(limit: limit);
 
     final controller = StreamController<List<Order>>();
     final channel = _db
@@ -52,13 +32,7 @@ class OrdersQueryService {
           table: 'orders',
           callback: (_) async {
             try {
-              controller.add(
-                await fetchLatest(
-                  limit: limit,
-                  restaurantId: restaurantId,
-                  customerId: customerId,
-                ),
-              );
+              controller.add(await fetchLatest(limit: limit));
             } catch (_) {}
           },
         )

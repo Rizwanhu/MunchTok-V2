@@ -6,7 +6,6 @@ class AppPrefs {
 
   static const String _hasSeenOnboardingKey = 'has_seen_onboarding';
   static const String _roleKey = 'app_role';
-  static const String _ownerRestaurantIdKey = 'owner_restaurant_id';
 
   static bool get hasSeenOnboarding =>
       CacheService.instance.getBool(_hasSeenOnboardingKey) ?? false;
@@ -23,16 +22,5 @@ class AppPrefs {
   }
 
   static Future<void> clearRole() => CacheService.instance.remove(_roleKey);
-
-  // Owner-only (demo): restaurant the owner manages.
-  static String? get ownerRestaurantId =>
-      CacheService.instance.getString(_ownerRestaurantIdKey);
-
-  static Future<void> setOwnerRestaurantId(String id) {
-    return CacheService.instance.setString(_ownerRestaurantIdKey, id);
-  }
-
-  static Future<void> clearOwnerRestaurantId() =>
-      CacheService.instance.remove(_ownerRestaurantIdKey);
 }
 

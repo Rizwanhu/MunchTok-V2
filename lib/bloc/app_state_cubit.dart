@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../services/cache_service.dart';
-import '../theme/app_theme.dart';
 import 'app_state_state.dart';
 
 class AppStateCubit extends Cubit<AppStateState> {
@@ -12,7 +11,7 @@ class AppStateCubit extends Cubit<AppStateState> {
     emit(state.copyWith(isBusy: true));
 
     final cachedThemeMode = CacheService.instance.getThemeMode(
-      fallback: AppTheme.defaultMode,
+      fallback: ThemeMode.light,
     );
 
     emit(
@@ -32,15 +31,12 @@ class AppStateCubit extends Cubit<AppStateState> {
   }
 
   Future<void> toggleThemeMode() async {
-    final next = switch (state.themeMode) {
-      ThemeMode.system => ThemeMode.light,
-      ThemeMode.light => ThemeMode.dark,
-      ThemeMode.dark => ThemeMode.system,
-    };
-    await setThemeMode(next);
+    final nextMode =
+        state.themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+    await setThemeMode(nextMode);
   }
 
   Future<void> resetThemeMode() async {
-    await setThemeMode(AppTheme.defaultMode);
+    await setThemeMode(ThemeMode.light);
   }
 }
