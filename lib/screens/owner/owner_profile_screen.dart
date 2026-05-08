@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/theme_mode_picker_card.dart';
 import '../../services/app_prefs.dart';
 import '../../services/auth_service.dart';
 
@@ -125,6 +126,8 @@ class _OwnerProfileScreenState extends State<OwnerProfileScreen> {
               ),
             ),
           ),
+          const SizedBox(height: 12),
+          const ThemeModePickerCard(),
           const SizedBox(height: 12),
           Card(
             child: Padding(

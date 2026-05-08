@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+
 class AppStateState {
   const AppStateState({
     required this.themeMode,
@@ -13,7 +15,7 @@ class AppStateState {
 
   factory AppStateState.initial() {
     return const AppStateState(
-      themeMode: ThemeMode.light,
+      themeMode: AppTheme.defaultMode,
       isReady: false,
       isBusy: false,
     );

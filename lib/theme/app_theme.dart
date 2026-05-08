@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 class AppTheme {
   // Default theme mode for the app
-  static const ThemeMode defaultMode = ThemeMode.light;
+  // "Default" = follow device setting (system)
+  static const ThemeMode defaultMode = ThemeMode.system;
 
   static ThemeData light() => _build(brightness: Brightness.light);
 
