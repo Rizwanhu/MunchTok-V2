@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'owner_orders_screen.dart';
+
 class OwnerShell extends StatefulWidget {
   const OwnerShell({super.key});
 
@@ -13,7 +15,7 @@ class _OwnerShellState extends State<OwnerShell> {
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
-      const Placeholder(), // TODO: Orders
+      const OwnerOrdersScreen(),
       const Placeholder(), // TODO: Menu
       const Placeholder(), // TODO: Profile
     ];

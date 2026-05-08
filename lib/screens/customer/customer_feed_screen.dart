@@ -5,6 +5,7 @@ import 'package:video_player/video_player.dart';
 import '../../models/dish.dart';
 import '../../bloc/cart_cubit.dart';
 import '../../services/dishes_service.dart';
+import 'dish_detail_screen.dart';
 
 class CustomerFeedScreen extends StatefulWidget {
   const CustomerFeedScreen({super.key});
@@ -122,12 +123,21 @@ class _FeedItemState extends State<_FeedItem> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  dish.name,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
+                InkWell(
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => DishDetailScreen(dish: dish),
                       ),
+                    );
+                  },
+                  child: Text(
+                    dish.name,
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(
