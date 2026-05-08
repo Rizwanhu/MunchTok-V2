@@ -18,7 +18,7 @@ class _CustomerShellState extends State<CustomerShell> {
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
-      const CustomerFeedScreen(),
+      // const CustomerFeedScreen(),
       const CartScreen(),
       const CustomerOrdersScreen(),
       const ProfileScreen(),

@@ -1,51 +1,16 @@
-# Food Discovery & Delivery App (Hackathon)
+# finalpro
 
-Flutter app implementing the SRS: **short-form dish discovery feed + cart/checkout + owner order management + realtime courier tracking** using **Firebase (Auth/FCM)** + **Supabase (Postgres + Realtime)** + **Gemini (AI search)**.
+A new Flutter project.
 
-## Setup
+## Getting Started
 
-### 1) Environment file
+This project is a starting point for a Flutter application.
 
-- Copy the template and fill values:
-  - Create `.env` from `.env.example`
-  - Required:
-    - `SUPABASE_URL`
-    - `SUPABASE_ANON_KEY`
-    - `GEMINI_API_KEY`
+A few resources to get you started if this is your first Flutter project:
 
-### 2) Install dependencies
+- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
+- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
 
-```bash
-flutter pub get
-```
-
-### 3) Firebase config
-
-This repo already contains `lib/firebase_options.dart` (FlutterFire config).
-
-- Android: `android/app/google-services.json` should exist
-- iOS: add `ios/Runner/GoogleService-Info.plist` and re-run FlutterFire if needed
-
-### 4) Run
-
-```bash
-flutter run
-```
-
-For web:
-
-```bash
-flutter run -d chrome
-```
-
-## Project structure (high level)
-
-- `lib/app_root.dart`: onboarding + auth + role router
-- `lib/screens/`: UI screens (customer/owner flows)
-- `lib/services/`: integrations (auth, supabase, AI, caching)
-- `lib/bloc/`: app state (theme, etc.)
-
-## Notes
-
-- `.env` is included as an asset via `flutter_dotenv` (see `pubspec.yaml`)
-- Never commit secrets (the repo ignores `.env`)
+For help getting started with Flutter development, view the
+[online documentation](https://docs.flutter.dev/), which offers tutorials,
+samples, guidance on mobile development, and a full API reference.
