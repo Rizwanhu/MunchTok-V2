@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../models/dish.dart';
-import '../../services/app_prefs.dart';
 import '../../services/owner_menu_service.dart';
 import 'owner_add_dish_screen.dart';
 
@@ -13,22 +12,25 @@ class OwnerMenuScreen extends StatefulWidget {
 }
 
 class _OwnerMenuScreenState extends State<OwnerMenuScreen> {
-  final _restaurantId =
-      TextEditingController(text: AppPrefs.ownerRestaurantId ?? '');
-  Future<List<Dish>>? _future;
-
   @override
-  void dispose() {
-    _restaurantId.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    _reload();
   }
 
-  void _load() {
-    final id = _restaurantId.text.trim();
-    if (id.isEmpty) return;
-    AppPrefs.setOwnerRestaurantId(id);
+  Future<List<Dish>>? _future;
+  String? _activeRestaurantId;
+
+  Future<void> _reload() async {
     setState(() {
-      _future = OwnerMenuService.instance.fetchByRestaurant(id);
+      _future = OwnerMenuService.instance.fetchMyDishes();
+    });
+
+    // Also resolve an "active" restaurant for adding dishes (first owned).
+    final ids = await OwnerMenuService.instance.fetchMyRestaurantIds();
+    if (!mounted) return;
+    setState(() {
+      _activeRestaurantId = ids.isNotEmpty ? ids.first : null;
     });
   }
 
@@ -39,17 +41,17 @@ class _OwnerMenuScreenState extends State<OwnerMenuScreen> {
         title: const Text('Menu'),
         actions: [
           IconButton(
-            onPressed: _load,
+            onPressed: () => _reload(),
             icon: const Icon(Icons.refresh),
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
-          final id = _restaurantId.text.trim();
-          if (id.isEmpty) {
+          final id = _activeRestaurantId;
+          if (id == null || id.trim().isEmpty) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Enter restaurant id first')),
+              const SnackBar(content: Text('No restaurant found for this owner')),
             );
             return;
           }
@@ -58,7 +60,7 @@ class _OwnerMenuScreenState extends State<OwnerMenuScreen> {
               builder: (_) => OwnerAddDishScreen(restaurantId: id),
             ),
           );
-          _load();
+          await _reload();
         },
         icon: const Icon(Icons.add),
         label: const Text('Add dish'),
@@ -67,43 +69,6 @@ class _OwnerMenuScreenState extends State<OwnerMenuScreen> {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Restaurant',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _restaurantId,
-                      decoration: const InputDecoration(
-                        labelText: 'Restaurant ID',
-                        helperText:
-                            'Paste the Supabase `restaurants.id` you own.',
-                      ),
-                      onSubmitted: (_) => _load(),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: FilledButton.icon(
-                            onPressed: _load,
-                            icon: const Icon(Icons.sync),
-                            label: const Text('Load dishes'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
             Expanded(
               child: _future == null
                   ? Center(
@@ -124,7 +89,7 @@ class _OwnerMenuScreenState extends State<OwnerMenuScreen> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Enter your Restaurant ID above. Then add dishes with video so they appear in the customer feed.',
+                              'Add dishes with video so they appear in the customer feed.',
                               textAlign: TextAlign.center,
                             ),
                           ],

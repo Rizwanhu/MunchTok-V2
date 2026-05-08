@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-
 import '../../models/order.dart';
-import '../../services/app_prefs.dart';
 import '../../services/orders_query_service.dart';
+import '../../services/owner_menu_service.dart';
 import 'owner_order_detail_screen.dart';
 
 class OwnerOrdersScreen extends StatelessWidget {
@@ -10,36 +9,19 @@ class OwnerOrdersScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final restaurantId = AppPrefs.ownerRestaurantId;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Orders'),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(34),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                restaurantId == null || restaurantId.trim().isEmpty
-                    ? 'Set Restaurant ID in Profile to filter orders'
-                    : 'Restaurant: ${_shortId(restaurantId)}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          ),
-        ),
       ),
-      body: StreamBuilder<List<Order>>(
-        stream: OrdersQueryService.instance.watchLatest(
-          restaurantId: restaurantId,
-        ),
-        builder: (context, snap) {
-          if (!snap.hasData) {
+      body: FutureBuilder<List<String>>(
+        future: OwnerMenuService.instance.fetchMyRestaurantIds(),
+        builder: (context, restaurantsSnap) {
+          if (restaurantsSnap.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
           }
-          final orders = snap.data ?? const [];
-          if (orders.isEmpty) {
+
+          final restaurantIds = restaurantsSnap.data ?? const [];
+          if (restaurantIds.isEmpty) {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
@@ -47,22 +29,19 @@ class OwnerOrdersScreen extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.inbox_outlined,
+                      Icons.storefront_outlined,
                       size: 56,
                       color: Theme.of(context).colorScheme.outline,
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'No incoming orders',
+                      'No restaurant found',
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     const SizedBox(height: 6),
-                    Text(
-                      restaurantId == null || restaurantId.trim().isEmpty
-                          ? 'Go to Profile and set your Restaurant ID.'
-                          : 'When customers place orders, they will appear here in real-time.',
+                    const Text(
+                      'This owner account is not linked to any restaurant in the database.',
                       textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
                   ],
                 ),
@@ -70,56 +49,99 @@ class OwnerOrdersScreen extends StatelessWidget {
             );
           }
 
-          return ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: orders.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
-            itemBuilder: (context, i) {
-              final o = orders[i];
-              return Card(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => OwnerOrderDetailScreen(order: o),
-                      ),
-                    );
-                  },
+          // Use the first restaurant for the existing orders query.
+          // (Can be extended later to show a multi-restaurant picker.)
+          final restaurantId = restaurantIds.first;
+
+          return StreamBuilder<List<Order>>(
+            stream: OrdersQueryService.instance.watchLatest(
+              restaurantId: restaurantId,
+            ),
+            builder: (context, snap) {
+              if (!snap.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final orders = snap.data ?? const [];
+              if (orders.isEmpty) {
+                return Center(
                   child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Row(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        CircleAvatar(
-                          backgroundColor: Theme.of(context)
-                              .colorScheme
-                              .secondaryContainer,
-                          foregroundColor:
-                              Theme.of(context).colorScheme.onSecondaryContainer,
-                          child: const Icon(Icons.receipt_long),
+                        Icon(
+                          Icons.inbox_outlined,
+                          size: 56,
+                          color: Theme.of(context).colorScheme.outline,
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Order ${_shortId(o.id)}',
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Total: Rs ${o.totalAmount}',
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
-                            ],
-                          ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'No incoming orders',
+                          style: Theme.of(context).textTheme.titleLarge,
                         ),
-                        _StatusChip(status: o.status),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Restaurant: ${_shortId(restaurantId)}',
+                          textAlign: TextAlign.center,
+                        ),
                       ],
                     ),
                   ),
-                ),
+                );
+              }
+
+              return ListView.separated(
+                padding: const EdgeInsets.all(16),
+                itemCount: orders.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 12),
+                itemBuilder: (context, i) {
+                  final o = orders[i];
+                  return Card(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => OwnerOrderDetailScreen(order: o),
+                          ),
+                        );
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              backgroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .secondaryContainer,
+                              foregroundColor:
+                                  Theme.of(context).colorScheme.onSecondaryContainer,
+                              child: const Icon(Icons.receipt_long),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Order ${_shortId(o.id)}',
+                                    style: Theme.of(context).textTheme.titleMedium,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Total: Rs ${o.totalAmount}',
+                                    style: Theme.of(context).textTheme.bodyMedium,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            _StatusChip(status: o.status),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
               );
             },
           );
