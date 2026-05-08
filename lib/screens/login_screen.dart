@@ -331,6 +331,7 @@ class _LoginScreenState extends State<LoginScreen>
             const Duration(milliseconds: 1800),
           );
 
+          if (!mounted) return;
           if (Navigator.canPop(context)) {
             Navigator.pop(context);
           }

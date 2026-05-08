@@ -1,4 +1,3 @@
-import '../models/app_role.dart';
 import 'cache_service.dart';
 
 class AppPrefs {

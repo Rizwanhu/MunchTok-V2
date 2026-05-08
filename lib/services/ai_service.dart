@@ -16,10 +16,39 @@ class AIService {
 
   static List<String> _parseModels(String? raw) {
     if (raw == null || raw.trim().isEmpty) {
-      // Updated default fallbacks to the latest working models
-      return ['models/gemini-3.1-pro', 'models/gemini-3-flash'];
+      // Default fallbacks: use stable, broadly available model IDs.
+      // In 2026, many "-latest" aliases can 404; prefer stable short names.
+      return const [
+        'models/gemini-2.5-flash',
+        'models/gemini-2.5-pro',
+        'models/gemini-2.0-flash',
+        'models/gemini-1.5-flash',
+      ];
     }
-    return raw.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+
+    final seen = <String>{};
+    final out = <String>[];
+    for (final part in raw.split(',')) {
+      final trimmed = part.trim();
+      if (trimmed.isEmpty) continue;
+      final normalized = _normalizeModelName(trimmed);
+      if (seen.add(normalized)) out.add(normalized);
+    }
+    return out;
+  }
+
+  static String _normalizeModelName(String input) {
+    var s = input.trim();
+    if (s.isEmpty) return s;
+
+    // Accept both "gemini-2.5-pro" and "models/gemini-2.5-pro".
+    if (!s.startsWith('models/')) {
+      s = 'models/$s';
+    }
+
+    // Avoid accidental endpoint suffixes in env.
+    s = s.replaceAll(':generateContent', '').replaceAll(':generate', '');
+    return s;
   }
 
   /// Generate text using Gemini/fallback models.
