@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/dish.dart';
+import 'app_prefs.dart';
 
 class OwnerMenuService {
   OwnerMenuService._();
@@ -10,6 +11,51 @@ class OwnerMenuService {
   static final OwnerMenuService instance = OwnerMenuService._();
 
   SupabaseClient get _db => Supabase.instance.client;
+
+  /// Ensures an owner has at least one restaurant row.
+  /// Returns the active/default restaurant id (and caches it in `AppPrefs`).
+  Future<String?> ensureMyRestaurantExists() async {
+    final user = _db.auth.currentUser;
+    if (user == null) return null;
+
+    final cached = AppPrefs.ownerRestaurantId;
+    if (cached != null && cached.trim().isNotEmpty) {
+      return cached.trim();
+    }
+
+    final rows =
+        await _db.from('restaurants').select('id').eq('owner_id', user.id).limit(1);
+    final existingId = (rows as List)
+        .map((e) => (e as Map<String, dynamic>)['id']?.toString())
+        .whereType<String>()
+        .firstWhere((s) => s.trim().isNotEmpty, orElse: () => '');
+
+    if (existingId.trim().isNotEmpty) {
+      await AppPrefs.setOwnerRestaurantId(existingId.trim());
+      return existingId.trim();
+    }
+
+    final nameMeta = user.userMetadata?['name']?.toString();
+    final displayName = (nameMeta != null && nameMeta.trim().isNotEmpty)
+        ? nameMeta.trim()
+        : (user.email ?? 'Owner');
+
+    // Insert a minimal restaurant. If your DB has more NOT NULL columns,
+    // add defaults here (e.g. lat/lng).
+    final inserted = await _db.from('restaurants').insert({
+      'owner_id': user.id,
+      'name': '$displayName Restaurant',
+      'lat': 0.0,
+      'lng': 0.0,
+    }).select('id').single();
+
+    final id = inserted['id']?.toString();
+    if (id != null && id.trim().isNotEmpty) {
+      await AppPrefs.setOwnerRestaurantId(id.trim());
+      return id.trim();
+    }
+    return null;
+  }
 
   Future<List<String>> fetchMyRestaurantIds() async {
     final user = _db.auth.currentUser;

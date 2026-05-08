@@ -7,6 +7,7 @@ import 'screens/onboarding_screen.dart';
 import 'screens/owner/owner_shell.dart';
 
 import 'services/app_prefs.dart';
+import 'services/owner_menu_service.dart';
 import 'services/simulator_service.dart';
 
 class AppRoot extends StatefulWidget {
@@ -126,7 +127,19 @@ class _AppRootState extends State<AppRoot> {
 
             SimulatorService.instance.start();
 
-            return const OwnerShell();
+            return FutureBuilder<String?>(
+              future: OwnerMenuService.instance.ensureMyRestaurantExists(),
+              builder: (context, snap) {
+                if (snap.connectionState != ConnectionState.done) {
+                  return const Scaffold(
+                    body: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                // Even if creation fails, still allow the shell to load.
+                // Orders/Menu screens already show a helpful empty state.
+                return const OwnerShell();
+              },
+            );
         }
       },
     );

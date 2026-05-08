@@ -71,16 +71,16 @@ class OrdersQueryService {
   }
 
   Stream<Order?> watchOrder(String orderId) async* {
-    final fetchSingle = () async {
+    Future<Order?> fetchSingle() async {
       final row = await _db.from('orders').select().eq('id', orderId).maybeSingle();
       if (row == null) return null;
       return Order.fromJson(row);
-    };
+    }
 
     yield await fetchSingle();
 
     final controller = StreamController<Order?>();
-    final channel = _db
+    _db
         .channel('realtime:order_$orderId')
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
