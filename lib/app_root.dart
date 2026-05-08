@@ -91,18 +91,25 @@ class _AppRootState extends State<AppRoot> {
 
         // ================= ROLE =================
 
-        final role = AppPrefs.role;
+        var role = AppPrefs.role;
 
         // If somehow role missing
         if (role == null) {
+          // Try to recover role from Supabase user metadata.
+          final user = Supabase.instance.client.auth.currentUser;
+          final roleString = user?.userMetadata?['role']?.toString();
+          role = AppRole.tryParse(roleString);
 
-          return const Scaffold(
-            body: Center(
-              child: Text(
-                'Role not found.',
-              ),
-            ),
-          );
+          if (role != null) {
+            // Fire-and-forget: rebuild will route correctly on next frame.
+            AppPrefs.setRole(role);
+          } else {
+            // If role is missing/invalid, force a clean state.
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              Supabase.instance.client.auth.signOut();
+            });
+            return const LoginScreen();
+          }
         }
 
         // ================= ROUTING =================

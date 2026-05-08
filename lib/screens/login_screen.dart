@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../app_root.dart';
 import '../services/app_prefs.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
@@ -291,8 +292,14 @@ class _LoginScreenState extends State<LoginScreen>
           _passwordController.text.trim(),
         );
 
-// SAVE ROLE
+        // Ensure role is persisted for AppRoot routing.
         await AppPrefs.setRole(role);
+
+        if (!mounted) return;
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const AppRoot()),
+              (_) => false,
+        );
 
       }
 
