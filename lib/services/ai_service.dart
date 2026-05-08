@@ -73,6 +73,68 @@ Note: Only include dietary_flags if they are mentioned. max_price should be a nu
     }
   }
 
+  /// Reranks candidate dishes for an NL query.
+  /// Returns an ordered list of dish IDs (best match first).
+  ///
+  /// Designed to feel "deep" while staying hackathon-friendly:
+  /// - The DB does fast narrowing (keywords + filters)
+  /// - The LLM does semantic intent alignment + rerank
+  Future<List<String>> rankDishIdsForQuery({
+    required String query,
+    required List<Map<String, dynamic>> candidateDishes,
+    int maxReturn = 30,
+  }) async {
+    if (candidateDishes.isEmpty) return const [];
+
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return const [];
+
+    // Keep prompt size bounded (avoid token blow-ups).
+    final limited = candidateDishes.take(50).map((d) {
+      return {
+        'id': d['id']?.toString(),
+        'name': d['name'],
+        'description': d['description'],
+        'price': d['price'],
+        'dietary_flags': d['dietary_flags'],
+      };
+    }).toList();
+
+    final prompt = '''
+You are an expert food search ranking engine.
+User query: "$trimmed"
+
+Given these dishes (JSON array), rerank them by best semantic match to the query.
+Consider:
+- intent constraints (dietary, spice level, budget)
+- synonyms and paraphrases (e.g. "hot" ~= "spicy", "veg" ~= "vegetarian")
+- preference satisfaction (soft) vs constraints (hard)
+
+Return ONLY a valid JSON array of dish IDs (strings), best first.
+Do not include markdown. Do not include any other keys.
+Max return: $maxReturn
+
+DISHES_JSON:
+${jsonEncode(limited)}
+''';
+
+    final response = await generateText(prompt, maxTokens: 512);
+    try {
+      final clean = response.replaceAll('```json', '').replaceAll('```', '').trim();
+      final decoded = jsonDecode(clean);
+      if (decoded is List) {
+        return decoded
+            .map((e) => e.toString().trim())
+            .where((s) => s.isNotEmpty)
+            .take(maxReturn)
+            .toList();
+      }
+    } catch (e) {
+      debugPrint('Failed to parse rerank JSON: $e');
+    }
+    return const [];
+  }
+
   Future<String?> _callModelWithRetries(String model, String prompt,
       {int maxTokens = 512, int retries = 2}) async {
     int attempt = 0;
