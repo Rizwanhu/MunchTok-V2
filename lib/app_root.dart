@@ -8,6 +8,7 @@ import 'screens/onboarding_screen.dart';
 import 'screens/owner/owner_shell.dart';
 import 'screens/role_select_screen.dart';
 import 'services/app_prefs.dart';
+import 'services/simulator_service.dart';
 
 class AppRoot extends StatefulWidget {
   const AppRoot({super.key});
@@ -79,8 +80,10 @@ class _AppRootState extends State<AppRoot> {
 
         switch (role) {
           case AppRole.customer:
+            SimulatorService.instance.stop(); // Stop simulator if switching to customer
             return const CustomerShell();
           case AppRole.owner:
+            SimulatorService.instance.start(); // Start 1Hz simulator for owner
             return const OwnerShell();
         }
       },
