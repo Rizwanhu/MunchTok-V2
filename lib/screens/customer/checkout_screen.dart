@@ -40,29 +40,29 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       final total = cart.subtotal + _deliveryFee + _serviceFee;
 
       // 1. Initialize Stripe Payment Sheet
-      final paymentService = PaymentService.instance;
-      final isReady = await paymentService.initPaymentSheet(total);
+      // final paymentService;
+      // final isReady = await paymentService.initPaymentSheet(total);
 
-      if (!isReady) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not initialize payment. Ensure Stripe Edge Function is deployed.')),
-        );
-        setState(() => _busy = false);
-        return;
-      }
+      // if () {
+      //   if (!mounted) return;
+      //   ScaffoldMessenger.of(context).showSnackBar(
+      //     const SnackBar(content: Text('Could not initialize payment. Ensure Stripe Edge Function is deployed.')),
+      //   );
+      //   setState(() => _busy = false);
+      //   return;
+      // }
 
       // 2. Present Payment Sheet
-      final paymentSuccess = await paymentService.presentPaymentSheet();
+      // final paymentSuccess = await paymentService.presentPaymentSheet();
       
-      if (!paymentSuccess) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Payment failed or was canceled.')),
-        );
-        setState(() => _busy = false);
-        return;
-      }
+      // if (!paymentSuccess) {
+      //   if (!mounted) return;
+      //   ScaffoldMessenger.of(context).showSnackBar(
+      //     const SnackBar(content: Text('Payment failed or was canceled.')),
+      //   );
+      //   setState(() => _busy = false);
+      //   return;
+      // }
 
       // 3. If payment is successful, create the order in Supabase
       // Demo defaults (until location flow is implemented)
