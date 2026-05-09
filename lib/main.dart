@@ -42,8 +42,13 @@ Future<void> main() async {
 
   // 5. Initialize Stripe (Only on Mobile, as flutter_stripe doesn't support Web out of the box without extra setup)
   if (!kIsWeb) {
-    Stripe.publishableKey = dotenv.env['STRIPE_PUBLISHABLE_KEY'] ?? 'pk_test_your_key_here';
-    await Stripe.instance.applySettings();
+    try {
+      Stripe.publishableKey =
+          dotenv.env['STRIPE_PUBLISHABLE_KEY'] ?? 'pk_test_your_key_here';
+      await Stripe.instance.applySettings();
+    } catch (e, st) {
+      debugPrint('Stripe init failed (payments disabled until fixed): $e\n$st');
+    }
   }
 
   // 6. Initialize Messaging (Push Notifications)

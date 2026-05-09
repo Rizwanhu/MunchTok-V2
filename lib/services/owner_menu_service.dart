@@ -97,15 +97,37 @@ class OwnerMenuService {
     required String restaurantId,
     required File file,
   }) async {
-    // Bucket name must exist in Supabase Storage.
-    // For demo: create a bucket called `dishes` (public).
+    final user = _db.auth.currentUser;
+    if (user == null) {
+      throw Exception('Sign in required to upload dish media.');
+    }
+
+    // Bucket name must exist in Supabase Storage with RLS policies (see
+    // supabase/migrations/*storage_dishes*.sql).
     const bucket = 'dishes';
 
     final ext = file.path.split('.').last;
     final filename = '${DateTime.now().millisecondsSinceEpoch}.$ext';
     final path = '$restaurantId/$filename';
 
-    await _db.storage.from(bucket).upload(path, file);
+    try {
+      await _db.storage.from(bucket).upload(
+            path,
+            file,
+            fileOptions: const FileOptions(upsert: true),
+          );
+    } on StorageException catch (e) {
+      if (e.statusCode == '403') {
+        throw Exception(
+          'Upload blocked by Storage policy (403). In Supabase, add RLS policies '
+          'for bucket "$bucket" so authenticated owners can INSERT objects under '
+          '`{restaurant_id}/…`. Apply `supabase/migrations/20260209120000_storage_dishes_rls.sql`. '
+          'Also ensure `restaurants.owner_id` matches your user and you can read your row.',
+        );
+      }
+      rethrow;
+    }
+
     return _db.storage.from(bucket).getPublicUrl(path);
   }
 

@@ -80,26 +80,81 @@ class AIService {
 
   Future<Map<String, dynamic>> parseMenuSearch(String query) async {
     final prompt = '''
-You are a food delivery search assistant. The user searched for: "$query"
-Extract the search filters and return ONLY a valid JSON object. Do not include markdown formatting like ```json.
-The JSON must have this exact structure:
+You extract structured restaurant-menu search filters from the user's natural-language request.
+
+User request: "$query"
+
+Return ONLY valid JSON (no markdown). Use this shape and keys exactly:
 {
-  "dietary_flags": ["vegetarian", "vegan", "gluten-free", "spicy"], 
-  "cuisine": "string or null",
-  "max_price": 500
+  "dietary_flags": ["vegetarian"|"vegan"|"spicy"|"halal"|"gluten-free", ...],
+  "cuisine": "high-level cuisine label or null (e.g. Japanese, Italian)",
+  "cuisine_keywords": ["sushi", "ramen", ...],
+  "text_search_terms": ["extra tokens to match in dish name/description, or empty"],
+  "max_price": <number or null>,
+  "min_price": <number or null>,
+  "sort_popularity": "none" | "trending" | "high",
+  "distance": { "mode": "none" | "near_me", "max_km": <number or null> }
 }
-Note: Only include dietary_flags if they are mentioned. max_price should be a number or null.
+
+Rules:
+- Map "hot", "chili" -> include "spicy" in dietary_flags when they mean spice heat.
+- Map "gluten free", "celiac", "GF" -> "gluten-free".
+- "veg" / vegetarian requests -> "vegetarian".
+- Budget phrases like "under 500", "below 300", "less than 200" -> max_price (use the same currency unit as in the text; numbers only).
+- "popular", "trending", "right now", "what's hot" -> sort_popularity "high" or "trending" (trending if they emphasize new/now).
+- "near me", "nearby", "close" -> distance.mode "near_me" (max_km null means app default ~25km).
+- For dish-type intent without a bare keyword (e.g. sushi, biryani, pasta), put the dish tokens in cuisine_keywords (not just substring guessing later).
+- If the query is purely exploratory, still set sort_popularity/distance when implied.
+
+Examples:
+- "Something spicy and vegetarian under 500" -> dietary_flags ["spicy","vegetarian"], max_price 500
+- "What's popular near me right now" -> sort_popularity "high", distance {"mode":"near_me","max_km":null}
+- "I want sushi but I'm gluten-free" -> dietary_flags ["gluten-free"], cuisine "Japanese", cuisine_keywords ["sushi","maki","sashimi"]
 ''';
-    
-    final response = await generateText(prompt);
+
     try {
-      // Clean up markdown if the LLM ignored instructions
+      final response = await _generateWithJsonMimeType(prompt, maxTokens: 768);
       final cleanJson = response.replaceAll('```json', '').replaceAll('```', '').trim();
-      return jsonDecode(cleanJson) as Map<String, dynamic>;
+      final decoded = jsonDecode(cleanJson);
+      if (decoded is Map<String, dynamic>) return decoded;
+      if (decoded is Map) return Map<String, dynamic>.from(decoded);
     } catch (e) {
-      debugPrint('Failed to parse AI JSON: $e');
-      return {};
+      debugPrint('parseMenuSearch JSON-mime failed: $e');
+      try {
+        final response = await generateText(prompt, maxTokens: 768);
+        final cleanJson = response.replaceAll('```json', '').replaceAll('```', '').trim();
+        final decoded = jsonDecode(cleanJson);
+        if (decoded is Map<String, dynamic>) return decoded;
+        if (decoded is Map) return Map<String, dynamic>.from(decoded);
+      } catch (e2) {
+        debugPrint('parseMenuSearch fallback failed: $e2');
+      }
     }
+    return {};
+  }
+
+  Future<String> _generateWithJsonMimeType(String prompt, {int maxTokens = 512}) async {
+    if (_apiKey.isEmpty) {
+      throw StateError('GEMINI_API_KEY is not set. Please set it in your .env file.');
+    }
+    Exception? lastException;
+    for (final model in _models) {
+      try {
+        final resp = await _callModelWithRetries(
+          model,
+          prompt,
+          maxTokens: maxTokens,
+          extraGenerationConfig: {'responseMimeType': 'application/json'},
+        );
+        if (resp != null && resp.isNotEmpty) return resp;
+      } catch (e, st) {
+        lastException = e is Exception ? e : Exception(e.toString());
+        if (kDebugMode) {
+          print('Model $model JSON parse call failed: $e\n$st');
+        }
+      }
+    }
+    throw lastException ?? Exception('All models failed for JSON generation.');
   }
 
   /// Reranks candidate dishes for an NL query.
@@ -111,6 +166,8 @@ Note: Only include dietary_flags if they are mentioned. max_price should be a nu
   Future<List<String>> rankDishIdsForQuery({
     required String query,
     required List<Map<String, dynamic>> candidateDishes,
+    double? userLat,
+    double? userLng,
     int maxReturn = 30,
   }) async {
     if (candidateDishes.isEmpty) return const [];
@@ -118,26 +175,37 @@ Note: Only include dietary_flags if they are mentioned. max_price should be a nu
     final trimmed = query.trim();
     if (trimmed.isEmpty) return const [];
 
+    final locHint = (userLat != null && userLng != null)
+        ? 'Customer approximate location for "near me" context: lat $userLat, lng $userLng. Prefer dishes whose restaurant is plausibly closer when the query cares about distance.\n'
+        : '';
+
     // Keep prompt size bounded (avoid token blow-ups).
     final limited = candidateDishes.take(50).map((d) {
+      final rest = d['restaurants'];
+      final restaurantName = rest is Map ? rest['name']?.toString() : null;
+      final km = d['_distance_km'];
       return {
         'id': d['id']?.toString(),
         'name': d['name'],
         'description': d['description'],
         'price': d['price'],
+        'cuisine': d['cuisine'],
         'dietary_flags': d['dietary_flags'],
+        'restaurant_name': restaurantName,
+        if (km is num) 'distance_km': km,
       };
     }).toList();
 
     final prompt = '''
 You are an expert food search ranking engine.
 User query: "$trimmed"
-
+$locHint
 Given these dishes (JSON array), rerank them by best semantic match to the query.
 Consider:
-- intent constraints (dietary, spice level, budget)
-- synonyms and paraphrases (e.g. "hot" ~= "spicy", "veg" ~= "vegetarian")
-- preference satisfaction (soft) vs constraints (hard)
+- HARD constraints: dietary flags, gluten-free, spice level, explicit budget in the query
+- cuisine and dish-type intent (e.g. sushi, biryani) even if the word is only in description
+- popularity / "right now" wording (prefer items that sound broadly appealing when asked)
+- distance when the user asked for "near me" and distance_km is present (lower is better)
 
 Return ONLY a valid JSON array of dish IDs (strings), best first.
 Do not include markdown. Do not include any other keys.
@@ -164,12 +232,22 @@ ${jsonEncode(limited)}
     return const [];
   }
 
-  Future<String?> _callModelWithRetries(String model, String prompt,
-      {int maxTokens = 512, int retries = 2}) async {
+  Future<String?> _callModelWithRetries(
+    String model,
+    String prompt, {
+    int maxTokens = 512,
+    int retries = 2,
+    Map<String, dynamic>? extraGenerationConfig,
+  }) async {
     int attempt = 0;
     while (attempt <= retries) {
       try {
-        return await _callModel(model, prompt, maxTokens: maxTokens);
+        return await _callModel(
+          model,
+          prompt,
+          maxTokens: maxTokens,
+          extraGenerationConfig: extraGenerationConfig,
+        );
       } catch (e) {
         attempt += 1;
         if (attempt > retries) rethrow;
@@ -180,12 +258,22 @@ ${jsonEncode(limited)}
     return null;
   }
 
-  Future<String?> _callModel(String model, String prompt, {int maxTokens = 512}) async {
+  Future<String?> _callModel(
+    String model,
+    String prompt, {
+    int maxTokens = 512,
+    Map<String, dynamic>? extraGenerationConfig,
+  }) async {
     // 1. FIXED ENDPOINT: Gemini uses :generateContent, not :generate
     final uri = Uri.parse('$_apiBase/$model:generateContent');
 
     final headers = {
       'Content-Type': 'application/json; charset=utf-8',
+    };
+
+    final generationConfig = <String, dynamic>{
+      'maxOutputTokens': maxTokens,
+      if (extraGenerationConfig != null) ...extraGenerationConfig,
     };
 
     // 2. FIXED PAYLOAD: Gemini requires the contents array structure
@@ -197,9 +285,7 @@ ${jsonEncode(limited)}
           ]
         }
       ],
-      'generationConfig': {
-        'maxOutputTokens': maxTokens,
-      }
+      'generationConfig': generationConfig,
     });
 
     final uriWithKey = uri.replace(queryParameters: {...uri.queryParameters, if (_apiKey.isNotEmpty) 'key': _apiKey});

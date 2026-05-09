@@ -17,7 +17,7 @@ android {
     defaultConfig {
         applicationId = "com.example.finalpro"
 
-        minSdk = 21
+        minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -40,4 +40,9 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Required by flutter_stripe: Activity theme must extend Theme.MaterialComponents or AppCompat.
+    implementation("com.google.android.material:material:1.12.0")
 }

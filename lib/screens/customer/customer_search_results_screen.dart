@@ -1,14 +1,14 @@
-import 'dart:async';
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../../models/dish.dart';
-import '../../services/ai_service.dart';
+import '../../models/menu_search_filters.dart';
+import '../../services/menu_search_service.dart';
+import '../../theme/app_theme.dart';
+import 'dish_detail_screen.dart';
 
 class CustomerSearchResultsScreen extends StatefulWidget {
-  const CustomerSearchResultsScreen({super.key, required this.initialQuery});
+  const CustomerSearchResultsScreen({super.key, this.initialQuery = ''});
 
   final String initialQuery;
 
@@ -20,15 +20,23 @@ class _CustomerSearchResultsScreenState extends State<CustomerSearchResultsScree
   final _queryController = TextEditingController();
   final _queryFocus = FocusNode();
 
-  Future<_SearchResult>? _future;
+  Future<MenuSearchOutcome>? _future;
+  String _stageMessage = '';
 
-  SupabaseClient get _db => Supabase.instance.client;
+  static const _exampleQueries = [
+    'Something spicy and vegetarian under 500',
+    "What's popular near me right now",
+    "I want sushi but I'm gluten-free",
+  ];
 
   @override
   void initState() {
     super.initState();
     _queryController.text = widget.initialQuery;
-    _future = _run(widget.initialQuery);
+    final q = widget.initialQuery.trim();
+    if (q.isNotEmpty) {
+      _future = _runSearch(q);
+    }
   }
 
   @override
@@ -38,410 +46,540 @@ class _CustomerSearchResultsScreenState extends State<CustomerSearchResultsScree
     super.dispose();
   }
 
+  Future<MenuSearchOutcome> _runSearch(String raw) {
+    setState(() => _stageMessage = '');
+    return MenuSearchService.instance.search(
+      raw,
+      onStage: (s) {
+        if (mounted) setState(() => _stageMessage = s);
+      },
+    );
+  }
+
   void _submit(String raw) {
     final q = raw.trim();
     if (q.isEmpty) return;
     _queryFocus.unfocus();
-    setState(() => _future = _run(q));
-  }
-
-  Future<_SearchResult> _run(String query) async {
-    // SRS 7.4: Raw NL query -> LLM JSON filters -> Supabase query -> AI rerank.
-    final parsed = await AIService.instance.parseMenuSearch(query);
-
-    final dietary = <String>[
-      ..._readStringList(parsed['dietary_flags']),
-      ..._readStringList(parsed['dietary']), // allow SRS key shape
-    ].map((e) => e.toLowerCase()).toSet().toList();
-
-    final maxPrice = _readNum(parsed['max_price']);
-    final cuisine = (parsed['cuisine'] ?? parsed['Cuisine'] ?? parsed['CUISINE'])?.toString().trim();
-
-    var req = _db.from('dishes').select();
-
-    // Fast lexical narrowing first (cheap): always include a text match if possible.
-    final keywords = _keywords(query);
-    if (keywords.isNotEmpty) {
-      // PostgREST "or" syntax: ilike for name/description.
-      final orParts = keywords
-          .take(6)
-          .map((k) => 'name.ilike.%${_escapeLike(k)}%,description.ilike.%${_escapeLike(k)}%')
-          .join(',');
-      req = req.or(orParts);
-    }
-
-    if (maxPrice != null) {
-      req = req.lte('price', maxPrice);
-    }
-
-    if (dietary.isNotEmpty) {
-      // dishes.dietary_flags is an array; "contains" ensures all provided flags exist.
-      req = req.contains('dietary_flags', dietary);
-    }
-
-    // If your schema has cuisine, this will work; otherwise it will be ignored by the try/catch.
-    if (cuisine != null && cuisine.isNotEmpty && cuisine.toLowerCase() != 'null') {
-      try {
-        req = req.ilike('cuisine', '%${_escapeLike(cuisine)}%');
-      } catch (_) {
-        // ignore: schema may not include cuisine yet
-      }
-    }
-
-    final rows = await req.order('created_at', ascending: false).limit(80);
-    final candidates = (rows as List).cast<Map<String, dynamic>>();
-    final dishes = candidates.map(Dish.fromJson).toList();
-
-    // AI rerank for best intent match and "NLP depth" feel.
-    final rankedIds = await AIService.instance.rankDishIdsForQuery(
-      query: query,
-      candidateDishes: candidates,
-      maxReturn: 30,
-    );
-
-    if (rankedIds.isEmpty) {
-      return _SearchResult(
-        query: query,
-        aiFilters: parsed,
-        results: dishes.take(30).toList(),
-      );
-    }
-
-    final byId = {for (final d in dishes) d.id: d};
-    final ranked = <Dish>[];
-    for (final id in rankedIds) {
-      final d = byId[id];
-      if (d != null) ranked.add(d);
-    }
-    // Add any remaining (stable) so results don't feel missing.
-    for (final d in dishes) {
-      if (!ranked.any((x) => x.id == d.id)) ranked.add(d);
-    }
-
-    return _SearchResult(
-      query: query,
-      aiFilters: parsed,
-      results: ranked.take(30).toList(),
-    );
+    setState(() => _future = _runSearch(q));
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Theme.of(context).colorScheme.surface,
-                    Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
-                  ],
-                ),
+      backgroundColor: AppColors.bg,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Back',
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
+                  ),
+                  Expanded(child: _SearchBar(
+                    controller: _queryController,
+                    focusNode: _queryFocus,
+                    onSubmitted: _submit,
+                  )),
+                  const SizedBox(width: 4),
+                  FilledButton(
+                    onPressed: () => _submit(_queryController.text),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.accent,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    child: Text('Search', style: GoogleFonts.dmSans(fontWeight: FontWeight.w700)),
+                  ),
+                ],
               ),
             ),
-          ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.70),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          tooltip: 'Back',
-                          onPressed: () => Navigator.of(context).maybePop(),
-                          icon: const Icon(Icons.arrow_back),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: TextField(
-                            controller: _queryController,
-                            focusNode: _queryFocus,
-                            onSubmitted: _submit,
-                            textInputAction: TextInputAction.search,
-                            decoration: const InputDecoration(
-                              hintText: 'Search dishes',
-                              border: InputBorder.none,
-                              isDense: true,
-                            ),
+            if (_future == null) ...[
+              Expanded(child: _LandingBody(
+                examples: _exampleQueries,
+                onExample: (q) {
+                  _queryController.text = q;
+                  _submit(q);
+                },
+              )),
+            ] else
+              Expanded(
+                child: FutureBuilder<MenuSearchOutcome>(
+                  future: _future,
+                  builder: (context, snap) {
+                    if (snap.connectionState != ConnectionState.done) {
+                      return _LoadingState(message: _stageMessage);
+                    }
+                    if (snap.hasError) {
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            'Search failed: ${snap.error}',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.dmSans(color: AppColors.textSecondary),
                           ),
                         ),
-                        IconButton(
-                          tooltip: 'Search',
-                          onPressed: () => _submit(_queryController.text),
-                          icon: const Icon(Icons.search),
-                        ),
-                      ],
-                    ),
-                  ),
+                      );
+                    }
+                    final outcome = snap.data!;
+                    if (outcome.results.isEmpty) {
+                      return _EmptyState(
+                        query: outcome.query,
+                        onTryExample: (q) {
+                          _queryController.text = q;
+                          _submit(q);
+                        },
+                      );
+                    }
+                    return _ResultsList(outcome: outcome);
+                  },
                 ),
               ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 88),
-            child: FutureBuilder<_SearchResult>(
-              future: _future,
-              builder: (context, snap) {
-                if (snap.connectionState != ConnectionState.done) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snap.hasError) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text('Search failed: ${snap.error}'),
-                    ),
-                  );
-                }
-                final result = snap.data;
-                if (result == null || result.results.isEmpty) {
-                  return const Center(child: Text('No results'));
-                }
-
-                return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-                  itemCount: result.results.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) {
-                    final dish = result.results[index];
-                    return _DishResultCard(dish: dish, query: result.query, filters: result.aiFilters);
-                  },
-                );
-              },
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
+class _SearchBar extends StatelessWidget {
+  const _SearchBar({
+    required this.controller,
+    required this.focusNode,
+    required this.onSubmitted,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final void Function(String) onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: TextField(
+        controller: controller,
+        focusNode: focusNode,
+        onSubmitted: onSubmitted,
+        textInputAction: TextInputAction.search,
+        style: GoogleFonts.dmSans(color: AppColors.textPrimary, fontSize: 15),
+        decoration: InputDecoration(
+          hintText: 'Ask in plain language…',
+          hintStyle: GoogleFonts.dmSans(color: AppColors.textMuted, fontSize: 15),
+          prefixIcon: const Icon(Icons.auto_awesome_rounded, color: AppColors.accent, size: 22),
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        ),
+      ),
+    );
+  }
+}
+
+class _LandingBody extends StatelessWidget {
+  const _LandingBody({required this.examples, required this.onExample});
+
+  final List<String> examples;
+  final void Function(String) onExample;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+      children: [
+        Text(
+          'Menu search',
+          style: GoogleFonts.bebasNeue(
+            fontSize: 36,
+            color: AppColors.textPrimary,
+            letterSpacing: 1.2,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Describe what you want — we turn it into cuisine, dietary rules, price, popularity, and distance, then search the real menu (not just dish names).',
+          style: GoogleFonts.dmSans(
+            color: AppColors.textSecondary,
+            fontSize: 14,
+            height: 1.45,
+          ),
+        ),
+        const SizedBox(height: 24),
+        Text(
+          'Try an example',
+          style: GoogleFonts.dmSans(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w700,
+            fontSize: 13,
+          ),
+        ),
+        const SizedBox(height: 12),
+        for (final q in examples) ...[
+          Material(
+            color: AppColors.card,
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              onTap: () => onExample(q),
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                child: Row(
+                  children: [
+                    const Icon(Icons.north_east_rounded, color: AppColors.accent, size: 18),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        q,
+                        style: GoogleFonts.dmSans(
+                          color: AppColors.textPrimary,
+                          fontSize: 14,
+                          height: 1.3,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+      ],
+    );
+  }
+}
+
+class _LoadingState extends StatelessWidget {
+  const _LoadingState({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(
+              width: 40,
+              height: 40,
+              child: CircularProgressIndicator(
+                color: AppColors.accent,
+                strokeWidth: 3,
+              ),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              message.isEmpty ? 'Working…' : message,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.dmSans(
+                color: AppColors.textSecondary,
+                fontSize: 14,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({required this.query, required this.onTryExample});
+
+  final String query;
+  final void Function(String) onTryExample;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        Icon(Icons.search_off_rounded, size: 48, color: AppColors.textMuted.withValues(alpha: 0.8)),
+        const SizedBox(height: 16),
+        Text(
+          'No dishes matched',
+          style: GoogleFonts.dmSans(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w800,
+            fontSize: 18,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Nothing in the database satisfied your structured filters for:\n"$query"\n\nTry widening price or removing a dietary filter, or add more dishes with the right tags in the owner app.',
+          style: GoogleFonts.dmSans(color: AppColors.textSecondary, height: 1.45),
+        ),
+        const SizedBox(height: 20),
+        FilledButton(
+          onPressed: () => onTryExample('Something spicy and vegetarian under 500'),
+          style: FilledButton.styleFrom(backgroundColor: AppColors.accent),
+          child: const Text('Try sample query'),
+        ),
+      ],
+    );
+  }
+}
+
+class _ResultsList extends StatelessWidget {
+  const _ResultsList({required this.outcome});
+
+  final MenuSearchOutcome outcome;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      children: [
+        if (outcome.locationMessage != null) ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: BoxDecoration(
+              color: AppColors.warning.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.warning.withValues(alpha: 0.35)),
+            ),
+            child: Text(
+              outcome.locationMessage!,
+              style: GoogleFonts.dmSans(
+                color: AppColors.textPrimary,
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ],
+        Text(
+          '${outcome.results.length} result${outcome.results.length == 1 ? '' : 's'}',
+          style: GoogleFonts.dmSans(
+            color: AppColors.textMuted,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'Interpreted filters',
+          style: GoogleFonts.dmSans(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w700,
+            fontSize: 13,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: _filterChips(outcome.filters),
+        ),
+        const SizedBox(height: 16),
+        ...outcome.results.map((dish) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _DishResultCard(
+                dish: dish,
+                filterHint: _filterSummary(outcome.filters),
+                onOpen: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => DishDetailScreen(dish: dish),
+                    ),
+                  );
+                },
+              ),
+            )),
+      ],
+    );
+  }
+}
+
+List<Widget> _filterChips(MenuSearchFilters f) {
+  final chips = <Widget>[];
+  for (final d in f.dietaryFlags) {
+    chips.add(_chip(d, Icons.restaurant_menu_rounded));
+  }
+  if (f.maxPrice != null) {
+    chips.add(_chip('≤ PKR ${f.maxPrice}', Icons.payments_outlined));
+  }
+  if (f.minPrice != null) {
+    chips.add(_chip('≥ PKR ${f.minPrice}', Icons.payments_outlined));
+  }
+  if (f.cuisine != null && f.cuisine!.trim().isNotEmpty) {
+    chips.add(_chip(f.cuisine!.trim(), Icons.public_rounded));
+  }
+  for (final k in f.cuisineKeywords.take(4)) {
+    chips.add(_chip(k, Icons.tag_rounded));
+  }
+  if (f.popularity == PopularitySort.high) {
+    chips.add(_chip('Popular', Icons.local_fire_department_rounded));
+  }
+  if (f.popularity == PopularitySort.trending) {
+    chips.add(_chip('Trending / new', Icons.bolt_rounded));
+  }
+  if (f.distanceMode == DistanceMode.nearMe) {
+    chips.add(_chip('Near you (${f.maxKm?.round() ?? 25} km)', Icons.near_me_rounded));
+  }
+  if (chips.isEmpty) {
+    chips.add(_chip('Natural language', Icons.auto_awesome_rounded));
+  }
+  return chips;
+}
+
+Widget _chip(String label, IconData icon) {
+  return Chip(
+    avatar: Icon(icon, size: 16, color: AppColors.accent),
+    label: Text(
+      label,
+      style: GoogleFonts.dmSans(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: AppColors.textPrimary,
+      ),
+    ),
+    backgroundColor: AppColors.surface,
+    side: const BorderSide(color: AppColors.border),
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+  );
+}
+
+String _filterSummary(MenuSearchFilters f) {
+  final parts = <String>[];
+  if (f.dietaryFlags.isNotEmpty) parts.add(f.dietaryFlags.join(', '));
+  if (f.maxPrice != null) parts.add('≤ PKR ${f.maxPrice}');
+  if (f.minPrice != null) parts.add('≥ PKR ${f.minPrice}');
+  if (f.cuisine != null && f.cuisine!.trim().isNotEmpty) parts.add(f.cuisine!.trim());
+  if (f.cuisineKeywords.isNotEmpty) parts.add(f.cuisineKeywords.take(3).join(', '));
+  if (f.popularity == PopularitySort.high) parts.add('popular');
+  if (f.popularity == PopularitySort.trending) parts.add('trending');
+  if (f.distanceMode == DistanceMode.nearMe) parts.add('near me');
+  if (parts.isEmpty) return 'AI-ranked for your wording';
+  return parts.join(' · ');
+}
+
 class _DishResultCard extends StatelessWidget {
-  const _DishResultCard({required this.dish, required this.query, required this.filters});
+  const _DishResultCard({
+    required this.dish,
+    required this.filterHint,
+    required this.onOpen,
+  });
 
   final Dish dish;
-  final String query;
-  final Map<String, dynamic> filters;
+  final String filterHint;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
     final flags = dish.dietaryFlags.take(4).toList();
 
-    return InkWell(
+    return Material(
+      color: AppColors.card,
       borderRadius: BorderRadius.circular(18),
-      onTap: () {
-        showModalBottomSheet(
-          context: context,
-          showDragHandle: true,
-          builder: (_) => Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(dish.name, style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: 8),
-                Text('Rs ${dish.price}', style: Theme.of(context).textTheme.titleMedium),
-                if ((dish.description ?? '').trim().isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Text(dish.description!.trim()),
-                ],
-                if (flags.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onOpen,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: const BorderRadius.horizontal(left: Radius.circular(17)),
+                child: SizedBox(
+                  width: 112,
+                  height: 112,
+                  child: dish.mediaUrl.trim().isEmpty
+                      ? const ColoredBox(color: AppColors.surfaceAlt)
+                      : Image.network(
+                          dish.mediaUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const ColoredBox(color: AppColors.surfaceAlt),
+                        ),
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      for (final f in flags) Chip(label: Text(f)),
+                      Text(
+                        dish.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.dmSans(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'PKR ${dish.price}',
+                        style: GoogleFonts.bebasNeue(
+                          color: AppColors.accent,
+                          fontSize: 22,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                      if (flags.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: flags
+                              .map(
+                                (f) => Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.accent.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    f.toString(),
+                                    style: GoogleFonts.dmSans(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.accentSoft,
+                                    ),
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      Text(
+                        filterHint,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.dmSans(
+                          fontSize: 11,
+                          color: AppColors.textMuted,
+                          height: 1.3,
+                        ),
+                      ),
                     ],
                   ),
-                ],
-                const SizedBox(height: 14),
-                Text(
-                  'Matched for: "$query"',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.70),
-                      ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          color: Theme.of(context).colorScheme.surface,
-          border: Border.all(
-            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 14,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            ClipRRect(
-              borderRadius: const BorderRadius.horizontal(left: Radius.circular(18)),
-              child: SizedBox(
-                width: 112,
-                height: 112,
-                child: dish.mediaUrl.trim().isEmpty
-                    ? const ColoredBox(color: Color(0xFF111111))
-                    : Image.network(
-                        dish.mediaUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF111111)),
-                      ),
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      dish.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 6),
-                    Text('Rs ${dish.price}', style: Theme.of(context).textTheme.bodyMedium),
-                    if (flags.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final f in flags)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                f,
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                      color: Theme.of(context).colorScheme.primary,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                    const SizedBox(height: 10),
-                    Text(
-                      _miniFilterHint(filters),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.55),
-                          ),
-                    ),
-                  ],
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
-
-class _SearchResult {
-  const _SearchResult({required this.query, required this.aiFilters, required this.results});
-
-  final String query;
-  final Map<String, dynamic> aiFilters;
-  final List<Dish> results;
-}
-
-String _miniFilterHint(Map<String, dynamic> filters) {
-  final flags = _readStringList(filters['dietary_flags']);
-  final maxPrice = _readNum(filters['max_price']);
-  final cuisine = filters['cuisine']?.toString();
-
-  final parts = <String>[];
-  if (flags.isNotEmpty) parts.add(flags.join(', '));
-  if (maxPrice != null) parts.add('≤ Rs $maxPrice');
-  if (cuisine != null && cuisine.trim().isNotEmpty && cuisine.toLowerCase() != 'null') parts.add(cuisine.trim());
-  if (parts.isEmpty) return 'AI search';
-  return 'AI: ${parts.join(' · ')}';
-}
-
-List<String> _readStringList(dynamic v) {
-  if (v is List) return v.map((e) => e.toString()).where((s) => s.trim().isNotEmpty).toList();
-  return const [];
-}
-
-num? _readNum(dynamic v) {
-  if (v is num) return v;
-  if (v is String) return num.tryParse(v.trim());
-  return null;
-}
-
-List<String> _keywords(String query) {
-  final normalized = query
-      .toLowerCase()
-      .replaceAll(RegExp(r'[^a-z0-9\s-]'), ' ')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
-  if (normalized.isEmpty) return const [];
-
-  const stop = {
-    'i',
-    'me',
-    'my',
-    'the',
-    'a',
-    'an',
-    'and',
-    'or',
-    'to',
-    'for',
-    'with',
-    'near',
-    'in',
-    'of',
-    'under',
-    'below',
-    'less',
-    'than',
-    'rs',
-    'pkr',
-    'price',
-    'cheap',
-    'best',
-  };
-
-  final tokens = normalized.split(' ').where((t) => t.length >= 3 && !stop.contains(t)).toList();
-  return tokens;
-}
-
-String _escapeLike(String s) => s.replaceAll('%', r'\%').replaceAll('_', r'\_');
-

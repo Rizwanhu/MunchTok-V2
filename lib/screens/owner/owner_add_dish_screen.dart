@@ -216,7 +216,7 @@ class _Flags extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const all = ['vegetarian', 'spicy', 'halal', 'vegan'];
+    const all = ['vegetarian', 'spicy', 'halal', 'vegan', 'gluten-free'];
     return Wrap(
       spacing: 8,
       runSpacing: 8,

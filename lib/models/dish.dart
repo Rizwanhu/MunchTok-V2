@@ -7,6 +7,8 @@ class Dish {
     required this.mediaUrl,
     this.description,
     this.dietaryFlags = const [],
+    this.cuisine,
+    this.popularityScore = 0,
   });
 
   final String id;
@@ -16,6 +18,8 @@ class Dish {
   final String mediaUrl;
   final String? description;
   final List<String> dietaryFlags;
+  final String? cuisine;
+  final int popularityScore;
 
   factory Dish.fromJson(Map<String, dynamic> json) {
     return Dish(
@@ -29,6 +33,8 @@ class Dish {
               ?.map((e) => e.toString())
               .toList() ??
           const [],
+      cuisine: json['cuisine']?.toString(),
+      popularityScore: (json['popularity_score'] as num?)?.round() ?? 0,
     );
   }
 }
