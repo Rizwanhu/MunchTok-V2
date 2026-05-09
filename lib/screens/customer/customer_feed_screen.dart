@@ -1,95 +1,16 @@
+import 'dart:async';
+
 import 'package:app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:video_player/video_player.dart';
 
-// Mock data for demonstration
-final List<Map<String, dynamic>> _mockDishes = [
-  {
-    'id': '1',
-    'name': 'Dragon Roll Platter',
-    'restaurant': 'Sakura House',
-    'price': 480.0,
-    'rating': 4.8,
-    'reviews': 312,
-    'description':
-    'Eight pieces of tempura shrimp topped with avocado, drizzled with spicy mayo and eel sauce. An absolute crowd-pleaser.',
-    'tags': ['Sushi', 'Seafood', 'Popular'],
-    'videoColor': Color(0xFF1A0E00), // simulates video thumbnail bg
-    'emoji': '🍣',
-    'dietaryFlags': ['Gluten-Free Option'],
-    'calories': 540,
-    'prepTime': '15 min',
-    'distance': '1.2 km',
-  },
-  {
-    'id': '2',
-    'name': 'Volcano Butter Chicken',
-    'restaurant': 'Spice Theory',
-    'price': 320.0,
-    'rating': 4.9,
-    'reviews': 891,
-    'description':
-    'Slow-cooked chicken thighs in an intensely flavored tomato-cream sauce with secret spices. Served with garlic naan.',
-    'tags': ['Indian', 'Spicy', 'Trending'],
-    'videoColor': Color(0xFF1A0500),
-    'emoji': '🍛',
-    'dietaryFlags': ['Gluten-Free'],
-    'calories': 680,
-    'prepTime': '20 min',
-    'distance': '0.8 km',
-  },
-  {
-    'id': '3',
-    'name': 'The Smash Burger',
-    'restaurant': 'Blaze & Co.',
-    'price': 390.0,
-    'rating': 4.7,
-    'reviews': 1204,
-    'description':
-    'Double smash patty with American cheese, caramelized onions, signature sauce and house pickles on a brioche bun.',
-    'tags': ['Burgers', 'American', 'Best Seller'],
-    'videoColor': Color(0xFF0D0800),
-    'emoji': '🍔',
-    'dietaryFlags': [],
-    'calories': 820,
-    'prepTime': '12 min',
-    'distance': '2.1 km',
-  },
-  {
-    'id': '4',
-    'name': 'Acai Paradise Bowl',
-    'restaurant': 'Green Ritual',
-    'price': 280.0,
-    'rating': 4.6,
-    'reviews': 447,
-    'description':
-    'Blended acai with banana base topped with granola, fresh mango, coconut flakes, honey drizzle and mixed berries.',
-    'tags': ['Healthy', 'Vegan', 'Breakfast'],
-    'videoColor': Color(0xFF0A0014),
-    'emoji': '🍇',
-    'dietaryFlags': ['Vegan', 'Gluten-Free'],
-    'calories': 380,
-    'prepTime': '8 min',
-    'distance': '1.8 km',
-  },
-  {
-    'id': '5',
-    'name': 'Truffle Carbonara',
-    'restaurant': 'Osteria Milano',
-    'price': 550.0,
-    'rating': 4.9,
-    'reviews': 623,
-    'description':
-    'Handmade spaghetti alla carbonara with guanciale, pecorino, farm egg yolks and a generous shaving of black truffle.',
-    'tags': ['Italian', 'Pasta', 'Premium'],
-    'videoColor': Color(0xFF0D0A00),
-    'emoji': '🍝',
-    'dietaryFlags': [],
-    'calories': 720,
-    'prepTime': '18 min',
-    'distance': '3.0 km',
-  },
-];
+import '../../bloc/cart_cubit.dart';
+import '../../bloc/cart_state.dart';
+import '../../models/feed_reel.dart';
+import '../../services/customer_feed_service.dart';
+import '../../services/reel_video_pool.dart';
 
 class DiscoveryFeedScreen extends StatefulWidget {
   const DiscoveryFeedScreen({super.key});
@@ -100,46 +21,213 @@ class DiscoveryFeedScreen extends StatefulWidget {
 
 class _DiscoveryFeedScreenState extends State<DiscoveryFeedScreen> {
   final PageController _pageController = PageController();
+  final ReelVideoPool _videoPool = ReelVideoPool();
   int _currentIndex = 0;
-  int _cartCount = 2;
   bool _isMuted = false;
   bool _isLiked = false;
 
+  List<FeedReel> _reels = const [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFeed();
+  }
+
+  Future<void> _loadFeed() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    _videoPool.clear();
+    try {
+      final list = await CustomerFeedService.instance.fetchFeed(limit: 60);
+      if (!mounted) return;
+      setState(() {
+        _reels = list;
+        _loading = false;
+        if (list.isEmpty) {
+          _currentIndex = 0;
+        } else {
+          _currentIndex = _currentIndex.clamp(0, list.length - 1);
+        }
+      });
+      if (list.isNotEmpty) {
+        await _videoPool.warmWindow(list, _currentIndex);
+        if (mounted) setState(() {});
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString();
+        _loading = false;
+      });
+    }
+  }
+
+  void _onFeedPageChanged(int i) {
+    setState(() {
+      _currentIndex = i;
+      _isLiked = false;
+    });
+    if (_reels.isNotEmpty) {
+      _videoPool.warmWindow(_reels, i).then((_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
   @override
   void dispose() {
+    _videoPool.dispose();
     _pageController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return Scaffold(
+        backgroundColor: AppColors.bg,
+        body: const Center(
+          child: CircularProgressIndicator(color: AppColors.accent),
+        ),
+      );
+    }
+
+    if (_error != null) {
+      return Scaffold(
+        backgroundColor: AppColors.bg,
+        appBar: AppBar(
+          backgroundColor: AppColors.surface,
+          foregroundColor: AppColors.textPrimary,
+          title: Text('Feed', style: GoogleFonts.dmSans(fontWeight: FontWeight.w700)),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _error!,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.dmSans(color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: _loadFeed,
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.accent),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (_reels.isEmpty) {
+      return Scaffold(
+        backgroundColor: AppColors.bg,
+        appBar: AppBar(
+          backgroundColor: AppColors.bg,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          title: Row(
+            children: [
+              Text(
+                'For You',
+                style: GoogleFonts.bebasNeue(
+                  fontSize: 22,
+                  color: Colors.white,
+                  letterSpacing: 1.5,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                width: 6,
+                height: 6,
+                decoration: const BoxDecoration(
+                  color: AppColors.accent,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+              onPressed: _loadFeed,
+            ),
+            _cartAction(context),
+            GestureDetector(
+              onTap: () => Navigator.pushNamed(context, '/customer/search'),
+              child: Container(
+                margin: const EdgeInsets.only(right: 16),
+                padding: const EdgeInsets.all(10),
+                child: const Icon(Icons.search_rounded, color: Colors.white, size: 26),
+              ),
+            ),
+          ],
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.restaurant_menu, size: 64, color: AppColors.textMuted),
+                const SizedBox(height: 16),
+                Text(
+                  'No dishes in the feed yet',
+                  style: GoogleFonts.dmSans(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'When restaurant owners add dishes with media, they appear here for customers.',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.dmSans(
+                    color: AppColors.textSecondary,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.bg,
       extendBodyBehindAppBar: true,
       appBar: _buildAppBar(),
       body: Stack(
         children: [
-          // Video pages
           PageView.builder(
             controller: _pageController,
             scrollDirection: Axis.vertical,
-            onPageChanged: (i) {
-              setState(() {
-                _currentIndex = i;
-                _isLiked = false;
-              });
-            },
-            itemCount: _mockDishes.length,
+            allowImplicitScrolling: true,
+            onPageChanged: _onFeedPageChanged,
+            itemCount: _reels.length,
             itemBuilder: (ctx, i) {
-              final dish = _mockDishes[i];
+              final reel = _reels[i];
               return _DishVideoCard(
-                dish: dish,
+                key: ValueKey<String>('reel-${reel.dish.id}'),
+                reel: reel,
                 isActive: i == _currentIndex,
                 isMuted: _isMuted,
+                pooledVideo: _videoPool.controllerFor(reel.dish.mediaUrl),
               );
             },
           ),
-          // Right action rail
           Positioned(
             right: 12,
             bottom: 120,
@@ -149,21 +237,63 @@ class _DiscoveryFeedScreenState extends State<DiscoveryFeedScreen> {
               onMute: () => setState(() => _isMuted = !_isMuted),
               onLike: () => setState(() => _isLiked = !_isLiked),
               onShare: () {},
-              dish: _mockDishes[_currentIndex],
+              reel: _reels[_currentIndex],
             ),
           ),
-          // Scroll indicator dots
           Positioned(
             right: 6,
             top: MediaQuery.of(context).size.height * 0.45,
             child: _ScrollDots(
-              count: _mockDishes.length,
+              count: _reels.length,
               current: _currentIndex,
             ),
           ),
         ],
       ),
-      bottomNavigationBar: _buildBottomNav(),
+    );
+  }
+
+  Widget _cartAction(BuildContext context) {
+    return BlocBuilder<CartCubit, CartState>(
+      builder: (context, cart) {
+        final n = cart.totalQuantity;
+        return GestureDetector(
+          onTap: () => Navigator.pushNamed(context, '/customer/cart'),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                margin: const EdgeInsets.only(right: 6),
+                padding: const EdgeInsets.all(10),
+                child: const Icon(Icons.shopping_bag_outlined, color: Colors.white, size: 26),
+              ),
+              if (n > 0)
+                Positioned(
+                  right: 4,
+                  top: 4,
+                  child: Container(
+                    width: 18,
+                    height: 18,
+                    decoration: const BoxDecoration(
+                      color: AppColors.accent,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: Text(
+                        n > 99 ? '99+' : '$n',
+                        style: GoogleFonts.dmSans(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -193,117 +323,72 @@ class _DiscoveryFeedScreenState extends State<DiscoveryFeedScreen> {
         ],
       ),
       actions: [
-        // Cart button
-        GestureDetector(
-          onTap: () => Navigator.pushNamed(context, '/customer/cart'),
-          child: Stack(
-            children: [
-              Container(
-                margin: const EdgeInsets.only(right: 6),
-                padding: const EdgeInsets.all(10),
-                child: const Icon(Icons.shopping_bag_outlined,
-                    color: Colors.white, size: 26),
-              ),
-              if (_cartCount > 0)
-                Positioned(
-                  right: 4,
-                  top: 4,
-                  child: Container(
-                    width: 18,
-                    height: 18,
-                    decoration: const BoxDecoration(
-                      color: AppColors.accent,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Center(
-                      child: Text(
-                        '$_cartCount',
-                        style: GoogleFonts.dmSans(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+        IconButton(
+          icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+          onPressed: _loadFeed,
         ),
-        // Search button
+        _cartAction(context),
         GestureDetector(
           onTap: () => Navigator.pushNamed(context, '/customer/search'),
           child: Container(
             margin: const EdgeInsets.only(right: 16),
             padding: const EdgeInsets.all(10),
-            child:
-            const Icon(Icons.search_rounded, color: Colors.white, size: 26),
+            child: const Icon(Icons.search_rounded, color: Colors.white, size: 26),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildBottomNav() {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface.withOpacity(0.95),
-        border: const Border(
-            top: BorderSide(color: AppColors.border, width: 0.5)),
-      ),
-      child: BottomNavigationBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        currentIndex: 0,
-        type: BottomNavigationBarType.fixed,
-        selectedLabelStyle:
-        GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w700),
-        unselectedLabelStyle:
-        GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w500),
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.play_circle_outline_rounded),
-            activeIcon: Icon(Icons.play_circle_rounded),
-            label: 'Feed',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.explore_outlined),
-            activeIcon: Icon(Icons.explore_rounded),
-            label: 'Explore',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.receipt_long_outlined),
-            activeIcon: Icon(Icons.receipt_long_rounded),
-            label: 'Orders',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline_rounded),
-            activeIcon: Icon(Icons.person_rounded),
-            label: 'Profile',
-          ),
-        ],
-      ),
-    );
+}
+
+List<String> _chipLabels(FeedReel reel) {
+  final out = <String>[];
+  final c = reel.dish.cuisine?.trim();
+  if (c != null && c.isNotEmpty) out.add(c);
+  for (final f in reel.dish.dietaryFlags) {
+    final t = f.toString().trim();
+    if (t.isNotEmpty) out.add(t);
   }
+  if (out.isEmpty && (reel.dish.description?.trim().isNotEmpty ?? false)) {
+    final words = reel.dish.description!.trim().split(RegExp(r'\s+')).take(3).join(' ');
+    if (words.isNotEmpty) out.add(words);
+  }
+  return out.take(5).toList();
+}
+
+Color _accentFromDishId(String id) {
+  var h = 0;
+  for (final c in id.codeUnits) {
+    h = (h * 31 + c) & 0x7fffffff;
+  }
+  return Color.fromARGB(
+    255,
+    24 + (h % 80),
+    14 + ((h >> 8) % 60),
+    8 + ((h >> 16) % 40),
+  );
 }
 
 class _DishVideoCard extends StatefulWidget {
-  final Map<String, dynamic> dish;
+  final FeedReel reel;
   final bool isActive;
   final bool isMuted;
+  final VideoPlayerController? pooledVideo;
 
   const _DishVideoCard({
-    required this.dish,
+    super.key,
+    required this.reel,
     required this.isActive,
     required this.isMuted,
+    this.pooledVideo,
   });
 
   @override
   State<_DishVideoCard> createState() => _DishVideoCardState();
 }
 
-class _DishVideoCardState extends State<_DishVideoCard>
-    with SingleTickerProviderStateMixin {
+class _DishVideoCardState extends State<_DishVideoCard> with SingleTickerProviderStateMixin {
   late AnimationController _addedController;
   bool _showAdded = false;
   bool _doubleTapLike = false;
@@ -323,7 +408,18 @@ class _DishVideoCardState extends State<_DishVideoCard>
     super.dispose();
   }
 
-  void _handleAddToCart() async {
+  Future<void> _handleAddToCart(BuildContext context) async {
+    final cart = context.read<CartCubit>();
+    final ok = cart.tryAddDish(widget.reel.dish);
+    if (!ok) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Your cart has items from another restaurant. Clear the cart to add this dish.'),
+        ),
+      );
+      return;
+    }
     setState(() => _showAdded = true);
     _addedController.forward(from: 0);
     await Future.delayed(const Duration(milliseconds: 1500));
@@ -339,8 +435,10 @@ class _DishVideoCardState extends State<_DishVideoCard>
 
   @override
   Widget build(BuildContext context) {
-    final dish = widget.dish;
-    final size = MediaQuery.of(context).size;
+    final reel = widget.reel;
+    final dish = reel.dish;
+    final chips = _chipLabels(reel);
+    final pop = dish.popularityScore;
 
     return GestureDetector(
       onDoubleTap: _handleDoubleTap,
@@ -352,14 +450,13 @@ class _DishVideoCardState extends State<_DishVideoCard>
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Simulated video background
-          _SimulatedVideo(
-            color: dish['videoColor'] as Color,
-            emoji: dish['emoji'] as String,
+          _FeedMediaBackground(
+            mediaUrl: dish.mediaUrl,
+            fallbackColor: _accentFromDishId(dish.id),
             isActive: widget.isActive,
+            isMuted: widget.isMuted,
+            pooled: widget.pooledVideo,
           ),
-
-          // Gradient overlay
           Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
@@ -374,49 +471,43 @@ class _DishVideoCardState extends State<_DishVideoCard>
               ),
             ),
           ),
-
-          // Top chips (tags)
-          Positioned(
-            top: 100,
-            left: 16,
-            child: Wrap(
-              spacing: 6,
-              children: (dish['tags'] as List<String>).map((tag) {
-                return Container(
-                  padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.55),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                        color: Colors.white.withOpacity(0.2), width: 0.5),
-                  ),
-                  child: Text(
-                    tag,
-                    style: GoogleFonts.dmSans(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
+          if (chips.isNotEmpty)
+            Positioned(
+              top: 100,
+              left: 16,
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: chips.map((tag) {
+                  return Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withOpacity(0.55),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.white.withOpacity(0.2), width: 0.5),
                     ),
-                  ),
-                );
-              }).toList(),
+                    child: Text(
+                      tag,
+                      style: GoogleFonts.dmSans(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
             ),
-          ),
-
-          // Bottom content
           Positioned(
             bottom: 0,
             left: 0,
             right: 0,
             child: Padding(
-              padding:
-              const EdgeInsets.fromLTRB(20, 0, 80, 90),
+              padding: const EdgeInsets.fromLTRB(20, 0, 80, 90),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Restaurant name
                   Row(
                     children: [
                       Container(
@@ -426,41 +517,26 @@ class _DishVideoCardState extends State<_DishVideoCard>
                           color: AppColors.accent,
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Icon(Icons.storefront_rounded,
-                            color: Colors.white, size: 14),
+                        child: const Icon(Icons.storefront_rounded, color: Colors.white, size: 14),
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        dish['restaurant'] as String,
-                        style: GoogleFonts.dmSans(
-                          color: Colors.white.withOpacity(0.85),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        width: 4,
-                        height: 4,
-                        decoration: const BoxDecoration(
-                          color: AppColors.accent,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        dish['distance'] as String,
-                        style: GoogleFonts.dmSans(
-                          color: Colors.white.withOpacity(0.55),
-                          fontSize: 12,
+                      Expanded(
+                        child: Text(
+                          reel.restaurantName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.dmSans(
+                            color: Colors.white.withOpacity(0.85),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  // Dish name
                   Text(
-                    dish['name'] as String,
+                    dish.name,
                     style: GoogleFonts.dmSans(
                       color: Colors.white,
                       fontSize: 26,
@@ -469,89 +545,64 @@ class _DishVideoCardState extends State<_DishVideoCard>
                     ),
                   ),
                   const SizedBox(height: 6),
-                  // Rating and cals row
                   Row(
                     children: [
-                      const Icon(Icons.star_rounded,
-                          color: AppColors.gold, size: 16),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${dish['rating']}',
-                        style: GoogleFonts.dmSans(
-                          color: Colors.white,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
+                      if (pop > 0) ...[
+                        const Icon(Icons.star_rounded, color: AppColors.gold, size: 16),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Popular · $pop',
+                          style: GoogleFonts.dmSans(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                      Text(
-                        ' (${dish['reviews']})',
-                        style: GoogleFonts.dmSans(
-                          color: Colors.white.withOpacity(0.55),
-                          fontSize: 12,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      const Icon(Icons.bolt_rounded,
-                          color: AppColors.accentSoft, size: 15),
-                      Text(
-                        '${dish['calories']} cal',
-                        style: GoogleFonts.dmSans(
-                          color: Colors.white.withOpacity(0.7),
-                          fontSize: 12,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      const Icon(Icons.timer_outlined,
-                          color: Colors.white54, size: 15),
-                      Text(
-                        ' ${dish['prepTime']}',
-                        style: GoogleFonts.dmSans(
-                          color: Colors.white.withOpacity(0.7),
-                          fontSize: 12,
+                        const SizedBox(width: 12),
+                      ],
+                      Expanded(
+                        child: Text(
+                          (dish.description?.trim().isNotEmpty ?? false)
+                              ? dish.description!.trim()
+                              : 'Tap for details',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.dmSans(
+                            color: Colors.white.withOpacity(0.65),
+                            fontSize: 12,
+                            height: 1.25,
+                          ),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 14),
-                  // Price + Add to cart
                   Row(
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'PKR ${dish['price'].toStringAsFixed(0)}',
-                            style: GoogleFonts.bebasNeue(
-                              color: Colors.white,
-                              fontSize: 30,
-                              letterSpacing: 1,
-                            ),
-                          ),
-                        ],
+                      Text(
+                        'PKR ${dish.price.round()}',
+                        style: GoogleFonts.bebasNeue(
+                          color: Colors.white,
+                          fontSize: 30,
+                          letterSpacing: 1,
+                        ),
                       ),
                       const SizedBox(width: 16),
                       GestureDetector(
-                        onTap: _handleAddToCart,
+                        onTap: () => _handleAddToCart(context),
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 300),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 20, vertical: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                           decoration: BoxDecoration(
                             gradient: _showAdded
                                 ? const LinearGradient(
-                              colors: [
-                                Color(0xFF22C55E),
-                                Color(0xFF16A34A)
-                              ],
-                            )
+                                    colors: [Color(0xFF22C55E), Color(0xFF16A34A)],
+                                  )
                                 : AppColors.accentGradient,
                             borderRadius: BorderRadius.circular(30),
                             boxShadow: [
                               BoxShadow(
-                                color: (_showAdded
-                                    ? AppColors.success
-                                    : AppColors.accent)
-                                    .withOpacity(0.45),
+                                color: (_showAdded ? AppColors.success : AppColors.accent).withOpacity(0.45),
                                 blurRadius: 16,
                                 offset: const Offset(0, 6),
                               ),
@@ -561,9 +612,7 @@ class _DishVideoCardState extends State<_DishVideoCard>
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                _showAdded
-                                    ? Icons.check_rounded
-                                    : Icons.add_shopping_cart_rounded,
+                                _showAdded ? Icons.check_rounded : Icons.add_shopping_cart_rounded,
                                 color: Colors.white,
                                 size: 18,
                               ),
@@ -586,8 +635,6 @@ class _DishVideoCardState extends State<_DishVideoCard>
               ),
             ),
           ),
-
-          // Double tap like animation
           if (_doubleTapLike)
             Center(
               child: TweenAnimationBuilder<double>(
@@ -612,68 +659,274 @@ class _DishVideoCardState extends State<_DishVideoCard>
   }
 }
 
-class _SimulatedVideo extends StatefulWidget {
-  final Color color;
-  final String emoji;
+class _FeedMediaBackground extends StatefulWidget {
+  final String mediaUrl;
+  final Color fallbackColor;
   final bool isActive;
+  final bool isMuted;
+  final VideoPlayerController? pooled;
 
-  const _SimulatedVideo({
-    required this.color,
-    required this.emoji,
+  const _FeedMediaBackground({
+    required this.mediaUrl,
+    required this.fallbackColor,
     required this.isActive,
+    required this.isMuted,
+    this.pooled,
   });
 
   @override
-  State<_SimulatedVideo> createState() => _SimulatedVideoState();
+  State<_FeedMediaBackground> createState() => _FeedMediaBackgroundState();
 }
 
-class _SimulatedVideoState extends State<_SimulatedVideo>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _shimmer;
+class _FeedMediaBackgroundState extends State<_FeedMediaBackground> {
+  VideoPlayerController? _localVideo;
+  bool _localReady = false;
+  bool _localFailed = false;
+  Timer? _localFallbackTimer;
+
+  bool get _isVideo => reelLooksLikeVideoUrl(widget.mediaUrl.trim());
 
   @override
   void initState() {
     super.initState();
-    _shimmer = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 3),
-    )..repeat();
+    if (_isVideo && widget.pooled != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _syncPooledPlayback();
+      });
+    } else if (_isVideo && widget.pooled == null) {
+      _localFallbackTimer = Timer(const Duration(milliseconds: 850), () {
+        if (!mounted) return;
+        if (widget.pooled != null || _localVideo != null || _localFailed) return;
+        _initLocalVideo();
+      });
+    }
+  }
+
+  Future<void> _initLocalVideo() async {
+    final url = widget.mediaUrl.trim();
+    if (url.isEmpty) return;
+
+    final controller = VideoPlayerController.networkUrl(
+      Uri.parse(url),
+      videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+    );
+    _localVideo = controller;
+
+    try {
+      await controller.initialize();
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      await controller.setLooping(true);
+      await _applyLocalPlayback();
+      setState(() => _localReady = true);
+    } catch (_) {
+      await controller.dispose();
+      if (!mounted) return;
+      _localVideo = null;
+      setState(() => _localFailed = true);
+    }
+  }
+
+  Future<void> _applyLocalPlayback() async {
+    final c = _localVideo;
+    if (c == null || !c.value.isInitialized) return;
+    await c.setVolume(widget.isMuted ? 0.0 : 1.0);
+    if (widget.isActive) {
+      await c.play();
+    } else {
+      await c.pause();
+    }
+  }
+
+  Future<void> _syncPooledPlayback() async {
+    final c = widget.pooled;
+    if (c == null || !c.value.isInitialized) return;
+    await c.setVolume(widget.isMuted ? 0.0 : 1.0);
+    if (widget.isActive) {
+      await c.play();
+    } else {
+      await c.pause();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _FeedMediaBackground oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    final wasVideo = reelLooksLikeVideoUrl(oldWidget.mediaUrl.trim());
+    final isVideo = reelLooksLikeVideoUrl(widget.mediaUrl.trim());
+
+    if (widget.pooled != null && _localVideo != null) {
+      _localFallbackTimer?.cancel();
+      _disposeLocalVideo();
+      _localReady = false;
+      _localFailed = false;
+    }
+
+    if (oldWidget.mediaUrl != widget.mediaUrl) {
+      _localFallbackTimer?.cancel();
+      _disposeLocalVideo();
+      _localReady = false;
+      _localFailed = false;
+      if (isVideo && widget.pooled != null) {
+        _syncPooledPlayback();
+      } else if (isVideo && widget.pooled == null) {
+        _localFallbackTimer = Timer(const Duration(milliseconds: 850), () {
+          if (!mounted) return;
+          if (widget.pooled != null || _localVideo != null || _localFailed) return;
+          _initLocalVideo();
+        });
+      }
+      return;
+    }
+
+    if (isVideo && widget.pooled != null) {
+      if (oldWidget.pooled == null && widget.pooled != null) {
+        _localFallbackTimer?.cancel();
+      }
+      if (oldWidget.pooled != widget.pooled ||
+          oldWidget.isActive != widget.isActive ||
+          oldWidget.isMuted != widget.isMuted) {
+        _syncPooledPlayback();
+      }
+    } else if (isVideo && _localVideo != null && _localVideo!.value.isInitialized) {
+      if (oldWidget.isActive != widget.isActive || oldWidget.isMuted != widget.isMuted) {
+        _applyLocalPlayback();
+      }
+    } else if (wasVideo != isVideo && isVideo) {
+      if (widget.pooled == null) {
+        _initLocalVideo();
+      }
+    } else if (isVideo && widget.pooled == null && oldWidget.pooled != null) {
+      _localFallbackTimer?.cancel();
+      _localFallbackTimer = Timer(const Duration(milliseconds: 850), () {
+        if (!mounted) return;
+        if (widget.pooled != null || _localVideo != null || _localFailed) return;
+        _initLocalVideo();
+      });
+    }
+  }
+
+  void _disposeLocalVideo() {
+    _localVideo?.dispose();
+    _localVideo = null;
   }
 
   @override
   void dispose() {
-    _shimmer.dispose();
+    _localFallbackTimer?.cancel();
+    _disposeLocalVideo();
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _shimmer,
-      builder: (_, __) => Container(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(
-              0.3 * (_shimmer.value * 2 - 1),
-              0.2 * (_shimmer.value * 2 - 1),
-            ),
-            radius: 1.2,
-            colors: [
-              widget.color.withRed(
-                  (widget.color.red + 30 * _shimmer.value).toInt().clamp(0, 255)),
-              widget.color,
-              Colors.black,
-            ],
+  Widget _imageLayer(String url) {
+    return Image.network(
+      url,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      gaplessPlayback: true,
+      filterQuality: FilterQuality.low,
+      loadingBuilder: (context, child, progress) {
+        if (progress == null) return child;
+        return ColoredBox(
+          color: widget.fallbackColor,
+          child: const Center(
+            child: CircularProgressIndicator(color: AppColors.accent, strokeWidth: 2),
           ),
-        ),
+        );
+      },
+      errorBuilder: (_, __, ___) => ColoredBox(
+        color: widget.fallbackColor,
         child: Center(
-          child: Text(
-            widget.emoji,
-            style: const TextStyle(fontSize: 140),
+          child: Icon(Icons.restaurant_rounded, size: 72, color: Colors.white.withOpacity(0.35)),
+        ),
+      ),
+    );
+  }
+
+  Widget _pooledVideoLayer(VideoPlayerController c) {
+    return ValueListenableBuilder<VideoPlayerValue>(
+      valueListenable: c,
+      builder: (context, value, _) {
+        if (!value.isInitialized) {
+          return ColoredBox(
+            color: widget.fallbackColor,
+            child: const Center(
+              child: CircularProgressIndicator(color: AppColors.accent, strokeWidth: 2),
+            ),
+          );
+        }
+        final size = value.size;
+        if (size.width == 0 || size.height == 0) {
+          return ColoredBox(color: widget.fallbackColor);
+        }
+        return RepaintBoundary(
+          child: SizedBox.expand(
+            child: FittedBox(
+              fit: BoxFit.cover,
+              clipBehavior: Clip.hardEdge,
+              child: SizedBox(
+                width: size.width,
+                height: size.height,
+                child: VideoPlayer(c),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _localVideoLayer() {
+    if (_localFailed) {
+      return _imageLayer(widget.mediaUrl.trim());
+    }
+    final c = _localVideo;
+    if (!_localReady || c == null || !c.value.isInitialized) {
+      return ColoredBox(
+        color: widget.fallbackColor,
+        child: const Center(
+          child: CircularProgressIndicator(color: AppColors.accent, strokeWidth: 2),
+        ),
+      );
+    }
+    final size = c.value.size;
+    if (size.width == 0 || size.height == 0) {
+      return ColoredBox(color: widget.fallbackColor);
+    }
+    return RepaintBoundary(
+      child: SizedBox.expand(
+        child: FittedBox(
+          fit: BoxFit.cover,
+          clipBehavior: Clip.hardEdge,
+          child: SizedBox(
+            width: size.width,
+            height: size.height,
+            child: VideoPlayer(c),
           ),
         ),
       ),
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final url = widget.mediaUrl.trim();
+    if (url.isEmpty) {
+      return ColoredBox(color: widget.fallbackColor);
+    }
+
+    if (_isVideo) {
+      if (widget.pooled != null) {
+        return _pooledVideoLayer(widget.pooled!);
+      }
+      return _localVideoLayer();
+    }
+
+    return _imageLayer(url);
   }
 }
 
@@ -683,7 +936,7 @@ class _ActionRail extends StatelessWidget {
   final VoidCallback onMute;
   final VoidCallback onLike;
   final VoidCallback onShare;
-  final Map<String, dynamic> dish;
+  final FeedReel reel;
 
   const _ActionRail({
     required this.isMuted,
@@ -691,23 +944,24 @@ class _ActionRail extends StatelessWidget {
     required this.onMute,
     required this.onLike,
     required this.onShare,
-    required this.dish,
+    required this.reel,
   });
 
   @override
   Widget build(BuildContext context) {
+    final pop = reel.dish.popularityScore;
     return Column(
       children: [
         _ActionButton(
           icon: isLiked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-          label: '4.8k',
+          label: pop > 0 ? '$pop' : '—',
           color: isLiked ? AppColors.accent : Colors.white,
           onTap: onLike,
         ),
         const SizedBox(height: 20),
         _ActionButton(
           icon: Icons.chat_bubble_outline_rounded,
-          label: '${dish['reviews']}',
+          label: 'Menu',
           color: Colors.white,
           onTap: () {},
         ),
@@ -755,8 +1009,7 @@ class _ActionButton extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.black.withOpacity(0.4),
               borderRadius: BorderRadius.circular(14),
-              border:
-              Border.all(color: Colors.white.withOpacity(0.12), width: 0.5),
+              border: Border.all(color: Colors.white.withOpacity(0.12), width: 0.5),
             ),
             child: Icon(icon, color: color, size: 22),
           ),

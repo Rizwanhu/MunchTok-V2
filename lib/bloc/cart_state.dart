@@ -14,6 +14,9 @@ class CartState {
         (sum, item) => sum + (item.dish.price * item.quantity),
       );
 
+  int get totalQuantity =>
+      items.fold<int>(0, (sum, item) => sum + item.quantity);
+
   int quantityForDish(String dishId) {
     final item = items.where((e) => e.dish.id == dishId).cast<CartItem?>().firstWhere(
           (e) => e != null,

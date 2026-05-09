@@ -10,17 +10,27 @@ class CustomerFeedService {
   SupabaseClient get _db => Supabase.instance.client;
 
   Future<List<FeedReel>> fetchFeed({int limit = 50}) async {
-    // Requires a foreign key from dishes.restaurant_id -> restaurants.id
-    // so Supabase can embed `restaurants(name)` in the select.
-    final rows = await _db
-        .from('dishes')
-        .select(
-          'id, restaurant_id, name, description, price, media_url, dietary_flags, created_at, restaurants(name)',
-        )
-        .order('created_at', ascending: false)
-        .limit(limit);
+    // Requires FK dishes.restaurant_id -> restaurants.id for `restaurants(name)`.
+    List<dynamic> rows;
+    try {
+      rows = await _db
+          .from('dishes')
+          .select(
+            'id, restaurant_id, name, description, price, media_url, dietary_flags, cuisine, popularity_score, created_at, restaurants(name)',
+          )
+          .order('created_at', ascending: false)
+          .limit(limit);
+    } catch (_) {
+      rows = await _db
+          .from('dishes')
+          .select(
+            'id, restaurant_id, name, description, price, media_url, dietary_flags, created_at, restaurants(name)',
+          )
+          .order('created_at', ascending: false)
+          .limit(limit);
+    }
 
-    return (rows as List)
+    return rows
         .whereType<Map<String, dynamic>>()
         .map(FeedReel.fromSupabaseRow)
         .where((r) => r.dish.mediaUrl.trim().isNotEmpty)

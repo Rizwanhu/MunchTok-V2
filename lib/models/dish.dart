@@ -37,5 +37,36 @@ class Dish {
       popularityScore: (json['popularity_score'] as num?)?.round() ?? 0,
     );
   }
+
+  /// [CustomerFeedScreen] passes a `Map`; search uses a real [Dish].
+  static Dish? tryFromNavArgs(dynamic args) {
+    if (args is Dish) return args;
+    if (args is Map) {
+      final id = args['id']?.toString() ?? '';
+      final restaurantId = args['restaurant_id']?.toString() ??
+          args['restaurantId']?.toString() ??
+          'mock-feed-restaurant';
+      final name = (args['name'] ?? 'Dish').toString();
+      final price = args['price'] is num ? args['price'] as num : num.tryParse('${args['price']}') ?? 0;
+      final mediaUrl = (args['media_url'] ?? args['mediaUrl'] ?? '').toString();
+      final description = args['description']?.toString();
+      final dietaryFlags = (args['dietary_flags'] as List?)?.map((e) => e.toString()).toList() ??
+          (args['dietaryFlags'] as List?)?.map((e) => e.toString()).toList() ??
+          const <String>[];
+      final cuisine = args['cuisine']?.toString();
+      return Dish(
+        id: id.isEmpty ? 'unknown' : id,
+        restaurantId: restaurantId,
+        name: name,
+        price: price,
+        mediaUrl: mediaUrl,
+        description: description,
+        dietaryFlags: dietaryFlags,
+        cuisine: cuisine,
+        popularityScore: (args['popularity_score'] as num?)?.round() ?? 0,
+      );
+    }
+    return null;
+  }
 }
 

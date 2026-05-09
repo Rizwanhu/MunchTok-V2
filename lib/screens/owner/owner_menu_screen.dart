@@ -23,14 +23,16 @@ class _OwnerMenuScreenState extends State<OwnerMenuScreen> {
 
   Future<void> _reload() async {
     setState(() {
-      _future = OwnerMenuService.instance.fetchMyDishes();
+      _future = null;
+      _activeRestaurantId = null;
     });
 
-    // Also resolve an "active" restaurant for adding dishes (first owned).
-    final ids = await OwnerMenuService.instance.fetchMyRestaurantIds();
+    final restaurantId = await OwnerMenuService.instance.ensureMyRestaurantExists();
     if (!mounted) return;
+
     setState(() {
-      _activeRestaurantId = ids.isNotEmpty ? ids.first : null;
+      _activeRestaurantId = restaurantId;
+      _future = OwnerMenuService.instance.fetchMyDishes();
     });
   }
 
@@ -68,7 +70,69 @@ class _OwnerMenuScreenState extends State<OwnerMenuScreen> {
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (_activeRestaurantId != null &&
+                _activeRestaurantId!.trim().isNotEmpty) ...[
+              Card(
+                color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.35),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.store_mall_directory_outlined,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Your restaurant',
+                              style: Theme.of(context).textTheme.labelMedium,
+                            ),
+                            Text(
+                              _activeRestaurantId!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    fontFamily: 'monospace',
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ] else if (_future != null) ...[
+              Card(
+                color: Theme.of(context).colorScheme.errorContainer.withValues(alpha: 0.25),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      Icon(Icons.warning_amber_rounded,
+                          color: Theme.of(context).colorScheme.error),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'No restaurant linked yet. Check Supabase RLS on '
+                          '`restaurants` (owners must be allowed to insert/select their row). '
+                          'Tap refresh or re-open this tab.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             Expanded(
               child: _future == null
                   ? Center(

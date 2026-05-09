@@ -13,15 +13,15 @@ class OwnerOrdersScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Orders'),
       ),
-      body: FutureBuilder<List<String>>(
-        future: OwnerMenuService.instance.fetchMyRestaurantIds(),
+      body: FutureBuilder<String?>(
+        future: OwnerMenuService.instance.ensureMyRestaurantExists(),
         builder: (context, restaurantsSnap) {
           if (restaurantsSnap.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final restaurantIds = restaurantsSnap.data ?? const [];
-          if (restaurantIds.isEmpty) {
+          final restaurantId = restaurantsSnap.data?.trim();
+          if (restaurantId == null || restaurantId.isEmpty) {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
@@ -40,7 +40,8 @@ class OwnerOrdersScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'This owner account is not linked to any restaurant in the database.',
+                      'Could not create or load your restaurant. '
+                      'Apply the Supabase migration for owner RLS on `restaurants`, then try again.',
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -48,10 +49,6 @@ class OwnerOrdersScreen extends StatelessWidget {
               ),
             );
           }
-
-          // Use the first restaurant for the existing orders query.
-          // (Can be extended later to show a multi-restaurant picker.)
-          final restaurantId = restaurantIds.first;
 
           return StreamBuilder<List<Order>>(
             stream: OrdersQueryService.instance.watchLatest(

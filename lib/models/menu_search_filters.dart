@@ -87,10 +87,47 @@ class MenuSearchFilters {
   static MenuSearchFilters applyLocalHeuristics(MenuSearchFilters parsed, String query) {
     final lower = query.toLowerCase();
     var out = parsed;
+
+    final flagSet = <String>{...parsed.dietaryFlags};
+    void mergeFlags(Iterable<String> extra) {
+      flagSet.addAll(_normalizeDietary(extra.toList()));
+    }
+
+    if (lower.contains('vegan')) {
+      mergeFlags(const ['vegan']);
+    } else if (RegExp(r'\bveg(etarian)?\b|\bveggie\b').hasMatch(lower)) {
+      mergeFlags(const ['vegetarian']);
+    }
+    if (lower.contains('spicy') ||
+        lower.contains('chili') ||
+        lower.contains('chilli') ||
+        RegExp(r'\bhot\b').hasMatch(lower)) {
+      mergeFlags(const ['spicy']);
+    }
+    if (lower.contains('halal')) mergeFlags(const ['halal']);
+    if (lower.contains('gluten') ||
+        lower.contains('coeliac') ||
+        lower.contains('celiac') ||
+        RegExp(r'\bgf\b').hasMatch(lower)) {
+      mergeFlags(const ['gluten-free']);
+    }
+    out = out.copyWith(dietaryFlags: flagSet.toList()..sort());
+
+    var keywords = <String>{...out.cuisineKeywords};
+    String? cuisine = out.cuisine;
+    if (lower.contains('sushi') || lower.contains('maki') || lower.contains('sashimi')) {
+      cuisine ??= 'Japanese';
+      keywords.addAll(['sushi', 'maki', 'sashimi']);
+    }
+    out = out.copyWith(
+      cuisine: cuisine,
+      cuisineKeywords: keywords.toList(),
+    );
+
     if (lower.contains('near me') || lower.contains('nearby') || lower.contains('close to me')) {
       out = out.copyWith(distanceMode: DistanceMode.nearMe, maxKm: out.maxKm ?? 25);
     }
-    if (lower.contains('popular')) {
+    if (lower.contains('popular') || RegExp(r"\bwhat'?s\s+hot\b").hasMatch(lower)) {
       out = out.copyWith(popularity: PopularitySort.high);
     } else if (lower.contains('trending') || lower.contains('right now')) {
       out = out.copyWith(popularity: PopularitySort.trending);
@@ -101,6 +138,9 @@ class MenuSearchFilters {
     }
     return out;
   }
+
+  /// Map stored `dietary_flags` values to the same canonical set used in search.
+  static List<String> normalizeDietaryTokens(List<String> raw) => _normalizeDietary(raw);
 
   bool get hasStructuredConstraint =>
       dietaryFlags.isNotEmpty ||
@@ -138,6 +178,8 @@ List<String> _normalizeDietary(List<String> raw) {
         t == 'gf' ||
         t == 'coeliac' ||
         t == 'celiac') {
+      syn = 'gluten-free';
+    } else if (t.contains('gluten') && t.contains('free')) {
       syn = 'gluten-free';
     } else {
       syn = t.replaceAll('_', '-');

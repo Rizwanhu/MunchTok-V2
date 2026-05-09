@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -39,32 +40,44 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     try {
       final total = cart.subtotal + _deliveryFee + _serviceFee;
 
-      // 1. Initialize Stripe Payment Sheet
-      // final paymentService;
-      // final isReady = await paymentService.initPaymentSheet(total);
+      if (kIsWeb) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Card payment runs on iOS/Android. Completing order without charge on web (demo).',
+              ),
+            ),
+          );
+        }
+      } else {
+        final pay = PaymentService.instance;
+        final ready = await pay.initPaymentSheet(amountMajor: total);
+        if (!ready) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Could not start payment. Check STRIPE_SECRET_KEY / STRIPE_PUBLISHABLE_KEY and currency in .env.',
+              ),
+            ),
+          );
+          setState(() => _busy = false);
+          return;
+        }
 
-      // if () {
-      //   if (!mounted) return;
-      //   ScaffoldMessenger.of(context).showSnackBar(
-      //     const SnackBar(content: Text('Could not initialize payment. Ensure Stripe Edge Function is deployed.')),
-      //   );
-      //   setState(() => _busy = false);
-      //   return;
-      // }
+        final paid = await pay.presentPaymentSheet();
+        if (!paid) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Payment was canceled or failed.')),
+          );
+          setState(() => _busy = false);
+          return;
+        }
+      }
 
-      // 2. Present Payment Sheet
-      // final paymentSuccess = await paymentService.presentPaymentSheet();
-      
-      // if (!paymentSuccess) {
-      //   if (!mounted) return;
-      //   ScaffoldMessenger.of(context).showSnackBar(
-      //     const SnackBar(content: Text('Payment failed or was canceled.')),
-      //   );
-      //   setState(() => _busy = false);
-      //   return;
-      // }
-
-      // 3. If payment is successful, create the order in Supabase
+      // Payment succeeded (or web demo): create the order in Supabase
       // Demo defaults (until location flow is implemented)
       const demoLat = 31.5204; // Lahore
       const demoLng = 74.3587;
@@ -149,7 +162,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text('Place order'),
+                      : Text(kIsWeb ? 'Place order' : 'Pay & place order'),
                 ),
               ),
             ],

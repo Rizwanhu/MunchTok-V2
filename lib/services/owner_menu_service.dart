@@ -20,7 +20,17 @@ class OwnerMenuService {
 
     final cached = AppPrefs.ownerRestaurantId;
     if (cached != null && cached.trim().isNotEmpty) {
-      return cached.trim();
+      final id = cached.trim();
+      final verify = await _db
+          .from('restaurants')
+          .select('id')
+          .eq('id', id)
+          .eq('owner_id', user.id)
+          .maybeSingle();
+      if (verify != null && verify['id'] != null) {
+        return id;
+      }
+      await AppPrefs.clearOwnerRestaurantId();
     }
 
     final rows =

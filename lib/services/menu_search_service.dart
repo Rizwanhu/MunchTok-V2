@@ -71,6 +71,8 @@ class MenuSearchService {
 
     candidates = _applyMinPrice(candidates, filters.minPrice);
 
+    candidates = _applyDietaryPostFilter(candidates, filters.dietaryFlags);
+
     candidates = _sortCandidates(candidates, filters);
 
     final dishes = candidates.map(Dish.fromJson).toList();
@@ -227,6 +229,22 @@ class MenuSearchService {
   List<Map<String, dynamic>> _applyMinPrice(List<Map<String, dynamic>> rows, num? minPrice) {
     if (minPrice == null) return rows;
     return rows.where((r) => ((r['price'] as num?) ?? 0) >= minPrice).toList();
+  }
+
+  /// Same logic as Supabase `contains`, but tolerant of casing/labels in stored flags.
+  List<Map<String, dynamic>> _applyDietaryPostFilter(
+    List<Map<String, dynamic>> rows,
+    List<String> required,
+  ) {
+    if (required.isEmpty) return rows;
+    return rows.where((r) {
+      final raw = (r['dietary_flags'] as List?)?.map((e) => e.toString()).toList() ?? const <String>[];
+      final have = MenuSearchFilters.normalizeDietaryTokens(raw).toSet();
+      for (final req in required) {
+        if (!have.contains(req)) return false;
+      }
+      return true;
+    }).toList();
   }
 
   List<Map<String, dynamic>> _sortCandidates(List<Map<String, dynamic>> rows, MenuSearchFilters filters) {

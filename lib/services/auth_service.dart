@@ -47,6 +47,9 @@ class AuthService {
 
       if (parsedRole != null) {
         await AppPrefs.setRole(parsedRole);
+        if (parsedRole == AppRole.customer) {
+          await AppPrefs.clearOwnerRestaurantId();
+        }
       }
 
       return response;
@@ -103,6 +106,9 @@ class AuthService {
 
       // SAVE ROLE LOCALLY
       await AppPrefs.setRole(role);
+      if (role == AppRole.customer) {
+        await AppPrefs.clearOwnerRestaurantId();
+      }
 
       return role;
 
@@ -169,6 +175,7 @@ class AuthService {
       await _supabase.auth.signOut();
 
       await AppPrefs.clearRole();
+      await AppPrefs.clearOwnerRestaurantId();
 
     } catch (e) {
 

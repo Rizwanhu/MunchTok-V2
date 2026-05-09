@@ -1,87 +1,118 @@
-// import 'dart:convert';
-// import 'package:flutter/foundation.dart';
-// import 'package:flutter/material.dart';
-// import 'package:flutter_stripe/flutter_stripe.dart';
-// import 'package:http/http.dart' as http;
-// import 'package:flutter_dotenv/flutter_dotenv.dart';
-//
-// class PaymentService {
-//   PaymentService._();
-//   static final PaymentService instance = PaymentService._();
-//
-//   /// Initialize the Stripe Payment Sheet
-//   Future<bool> initPaymentSheet(num amount) async {
-//     if (kIsWeb) {
-//       debugPrint('Stripe is not supported on Flutter Web in this setup. Bypassing payment for web testing.');
-//       return true; // Bypass on web
-//     }
-//
-//     try {
-//       // HACKATHON SHORTCUT:
-//       // Instead of deploying a Supabase Edge Function (which requires CLI & Docker),
-//       // we make a direct HTTP call to Stripe from the app.
-//       // NOTE: In a real production app, NEVER put your Secret Key in the app!
-//
-//       final secretKey = dotenv.env['STRIPE_SECRET_KEY'];
-//       if (secretKey == null || secretKey.isEmpty) {
-//         debugPrint('Error: STRIPE_SECRET_KEY is missing in .env');
-//         return false;
-//       }
-//
-//       final amountInCents = (amount * 100).toInt().toString();
-//
-//       final response = await http.post(
-//         Uri.parse('https://api.stripe.com/v1/payment_intents'),
-//         headers: {
-//           'Authorization': 'Bearer $secretKey',
-//           'Content-Type': 'application/x-www-form-urlencoded',
-//         },
-//         body: {
-//           'amount': amountInCents,
-//           'currency': 'pkr', // Change to 'usd' if your Stripe account doesn't support PKR
-//         },
-//       );
-//
-//       if (response.statusCode != 200) {
-//         debugPrint('Error creating PaymentIntent: ${response.body}');
-//         return false;
-//       }
-//
-//       final data = jsonDecode(response.body);
-//       final clientSecret = data['client_secret'];
-//
-//       // 2. Initialize the Payment Sheet
-//       await Stripe.instance.initPaymentSheet(
-//         paymentSheetParameters: SetupPaymentSheetParameters(
-//           paymentIntentClientSecret: clientSecret,
-//           merchantDisplayName: 'Code Rush Food',
-//           style: ThemeMode.system,
-//         ),
-//       );
-//
-//       return true;
-//     } catch (e) {
-//       debugPrint('Error initializing payment sheet: $e');
-//       return false;
-//     }
-//   }
-//
-//   /// Present the Payment Sheet to the user
-//   Future<bool> presentPaymentSheet() async {
-//     if (kIsWeb) {
-//       debugPrint('Stripe is not supported on Flutter Web. Bypassing payment for web testing.');
-//       return true; // Bypass on web
-//     }
-//
-//     try {
-//       await Stripe.instance.presentPaymentSheet();
-//       return true; // Payment succeeded
-//     } on StripeException catch (e) {
-//       debugPrint('Stripe Error: ${e.error.localizedMessage}');
-//       return false; // Payment failed or canceled
-//     } catch (e) {
-//       debugPrint('Error presenting payment sheet: $e');
-//       return false;
-//     }
-//   }
-// }
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter_stripe/flutter_stripe.dart';
+import 'package:http/http.dart' as http;
+
+/// Stripe Payment Sheet for checkout (mobile).
+///
+/// **Security:** This uses [STRIPE_SECRET_KEY] from `.env` to create PaymentIntents
+/// from the app. That is acceptable for local/hackathon demos only. In production,
+/// create PaymentIntents on your server or a Supabase Edge Function and return only
+/// the `client_secret` to the client.
+class PaymentService {
+  PaymentService._();
+  static final PaymentService instance = PaymentService._();
+
+  static const _zeroDecimalCurrencies = {
+    'bif',
+    'clp',
+    'djf',
+    'gnf',
+    'jpy',
+    'kmf',
+    'krw',
+    'mga',
+    'pyg',
+    'rwf',
+    'ugx',
+    'vnd',
+    'vuv',
+    'xaf',
+    'xof',
+    'xpf',
+  };
+
+  /// [amountMajor] is in main units (e.g. PKR rupees as shown in the cart).
+  Future<bool> initPaymentSheet({
+    required num amountMajor,
+    String merchantDisplayName = 'MunchTok',
+  }) async {
+    if (kIsWeb) {
+      debugPrint('Stripe Payment Sheet is not used on web in this build.');
+      return true;
+    }
+
+    final secretKey = dotenv.env['STRIPE_SECRET_KEY']?.trim() ?? '';
+    if (secretKey.isEmpty) {
+      debugPrint('STRIPE_SECRET_KEY is missing in .env');
+      return false;
+    }
+
+    final currency = (dotenv.env['STRIPE_CURRENCY'] ?? 'pkr').toLowerCase().trim();
+    final amountMinor = _majorToStripeMinorUnits(amountMajor, currency);
+
+    try {
+      final response = await http
+          .post(
+            Uri.parse('https://api.stripe.com/v1/payment_intents'),
+            headers: {
+              'Authorization': 'Bearer $secretKey',
+              'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: {
+              'amount': amountMinor.toString(),
+              'currency': currency,
+              'automatic_payment_methods[enabled]': 'true',
+            },
+          )
+          .timeout(const Duration(seconds: 30));
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        debugPrint('Stripe PaymentIntent failed (${response.statusCode}): ${response.body}');
+        return false;
+      }
+
+      final data = jsonDecode(response.body);
+      if (data is! Map<String, dynamic>) return false;
+      final clientSecret = data['client_secret'] as String?;
+      if (clientSecret == null || clientSecret.isEmpty) return false;
+
+      await Stripe.instance.initPaymentSheet(
+        paymentSheetParameters: SetupPaymentSheetParameters(
+          paymentIntentClientSecret: clientSecret,
+          merchantDisplayName: merchantDisplayName,
+          style: ThemeMode.system,
+        ),
+      );
+      return true;
+    } catch (e, st) {
+      debugPrint('initPaymentSheet error: $e\n$st');
+      return false;
+    }
+  }
+
+  Future<bool> presentPaymentSheet() async {
+    if (kIsWeb) return true;
+
+    try {
+      await Stripe.instance.presentPaymentSheet();
+      return true;
+    } on StripeException catch (e) {
+      debugPrint('Stripe: ${e.error.code} ${e.error.localizedMessage}');
+      return false;
+    } catch (e, st) {
+      debugPrint('presentPaymentSheet error: $e\n$st');
+      return false;
+    }
+  }
+
+  static int _majorToStripeMinorUnits(num amountMajor, String currency) {
+    if (_zeroDecimalCurrencies.contains(currency)) {
+      return amountMajor.round();
+    }
+    return (amountMajor * 100).round();
+  }
+}

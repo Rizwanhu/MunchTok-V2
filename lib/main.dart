@@ -5,13 +5,17 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-// import 'package:flutter_stripe/flutter_stripe.dart';
+import 'package:flutter_stripe/flutter_stripe.dart';
 import 'firebase_options.dart';
 
 // Screens are routed by AppRoot
 import 'bloc/app_state_cubit.dart';
 import 'bloc/app_state_state.dart';
 import 'bloc/cart_cubit.dart';
+import 'models/dish.dart';
+import 'screens/customer/cart_screen.dart';
+import 'screens/customer/customer_search_results_screen.dart';
+import 'screens/customer/dish_detail_screen.dart';
 import 'services/cache_service.dart';
 import 'theme/app_theme.dart';
 import 'services/messaging_service.dart';
@@ -90,6 +94,22 @@ class MyApp extends StatelessWidget {
       darkTheme: AppTheme.dark(), // Teammate's work kept
       themeMode: themeMode,
       home: const SplashScreen(),
+      routes: {
+        '/customer/search': (_) => const CustomerSearchResultsScreen(),
+        '/customer/cart': (_) => const CartScreen(),
+      },
+      onGenerateRoute: (settings) {
+        if (settings.name == '/customer/dish-detail') {
+          final dish = Dish.tryFromNavArgs(settings.arguments);
+          if (dish == null) {
+            return MaterialPageRoute<void>(
+              builder: (_) => const Scaffold(body: Center(child: Text('Missing dish'))),
+            );
+          }
+          return MaterialPageRoute<void>(builder: (_) => DishDetailScreen(dish: dish));
+        }
+        return null;
+      },
     );
   }
 }
