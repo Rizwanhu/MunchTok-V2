@@ -5,7 +5,9 @@ import '../../models/order_item.dart';
 import '../../services/order_items_service.dart';
 import '../../services/orders_query_service.dart';
 import '../../services/orders_service.dart';
+import '../../services/reviews_service.dart';
 import '../../widgets/order_route_map.dart';
+import '../../widgets/review_display.dart';
 
 class OwnerOrderDetailScreen extends StatefulWidget {
   const OwnerOrderDetailScreen({super.key, required this.order});
@@ -80,6 +82,7 @@ class _OwnerOrderDetailScreenState extends State<OwnerOrderDetailScreen> {
         final showRouteMap = order.status == 'out_for_delivery' &&
             order.dropoffLat != null &&
             order.dropoffLng != null;
+        final showCustomerReview = order.status == 'delivered';
 
         return Scaffold(
           appBar: AppBar(title: Text('Order ${_shortId(order.id)}')),
@@ -111,6 +114,33 @@ class _OwnerOrderDetailScreenState extends State<OwnerOrderDetailScreen> {
                     dropoffLng: order.dropoffLng!,
                     courierLat: order.courierLat,
                     courierLng: order.courierLng,
+                  ),
+                ),
+              ],
+              if (showCustomerReview) ...[
+                const SizedBox(height: 12),
+                _Card(
+                  child: FutureBuilder<ReviewRecord?>(
+                    future: ReviewsService.instance.fetchReviewForOrderId(order.id),
+                    builder: (context, reviewSnap) {
+                      if (!reviewSnap.hasData) {
+                        return const Padding(
+                          padding: EdgeInsets.all(12),
+                          child: Center(child: CircularProgressIndicator()),
+                        );
+                      }
+                      final review = reviewSnap.data;
+                      if (review == null) {
+                        return Text(
+                          'No customer review yet for this order.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        );
+                      }
+                      return OrderReviewDisplay(
+                        review: review,
+                        title: 'Customer review',
+                      );
+                    },
                   ),
                 ),
               ],

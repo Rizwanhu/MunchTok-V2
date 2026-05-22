@@ -4,6 +4,8 @@ import '../../models/dish.dart';
 import '../../models/restaurant.dart';
 import '../../services/owner_menu_service.dart';
 import '../../services/restaurants_service.dart';
+import '../../services/reviews_service.dart';
+import '../../widgets/restaurant_rating_badge.dart';
 import 'owner_add_dish_screen.dart';
 import 'owner_restaurant_edit_screen.dart';
 
@@ -24,25 +26,42 @@ class _OwnerMenuScreenState extends State<OwnerMenuScreen> {
   Future<List<Dish>>? _future;
   String? _activeRestaurantId;
   Restaurant? _restaurant;
+  RestaurantRatingSummary? _restaurantRating;
+  Map<String, RestaurantRatingSummary> _dishRatings = const {};
 
   Future<void> _reload() async {
     setState(() {
       _future = null;
       _activeRestaurantId = null;
       _restaurant = null;
+      _restaurantRating = null;
+      _dishRatings = const {};
     });
 
     final restaurantId = await OwnerMenuService.instance.ensureMyRestaurantExists();
     Restaurant? restaurant;
+    RestaurantRatingSummary? rating;
+    Map<String, RestaurantRatingSummary> dishRatings = const {};
+    List<Dish> dishes = const [];
+
     if (restaurantId != null && restaurantId.trim().isNotEmpty) {
       restaurant = await RestaurantsService.instance.fetchMyRestaurantById(restaurantId);
+      rating = await ReviewsService.instance.fetchRestaurantRating(restaurantId);
+      dishes = await OwnerMenuService.instance.fetchMyDishes();
+      if (dishes.isNotEmpty) {
+        dishRatings = await ReviewsService.instance.fetchRatingsForDishes(
+          dishes.map((d) => d.id).toList(),
+        );
+      }
     }
     if (!mounted) return;
 
     setState(() {
       _activeRestaurantId = restaurantId;
       _restaurant = restaurant;
-      _future = OwnerMenuService.instance.fetchMyDishes();
+      _restaurantRating = rating;
+      _dishRatings = dishRatings;
+      _future = Future.value(dishes);
     });
   }
 
@@ -135,6 +154,10 @@ class _OwnerMenuScreenState extends State<OwnerMenuScreen> {
                                         color: Theme.of(context).colorScheme.error,
                                       ),
                                 ),
+                              if (_restaurantRating != null) ...[
+                                const SizedBox(height: 6),
+                                RestaurantRatingBadge(summary: _restaurantRating),
+                              ],
                             ],
                           ),
                         ),
@@ -262,7 +285,18 @@ class _OwnerMenuScreenState extends State<OwnerMenuScreen> {
                                                 .titleMedium,
                                           ),
                                           const SizedBox(height: 4),
-                                          Text('Rs ${d.price}'),
+                                          Row(
+                                            children: [
+                                              Text('Rs ${d.price}'),
+                                              if (_dishRatings[d.id] != null) ...[
+                                                const SizedBox(width: 10),
+                                                RestaurantRatingBadge(
+                                                  summary: _dishRatings[d.id],
+                                                  compact: true,
+                                                ),
+                                              ],
+                                            ],
+                                          ),
                                         ],
                                       ),
                                     ),

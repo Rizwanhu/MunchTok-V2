@@ -28,7 +28,7 @@ class CustomerOrderDetailScreen extends StatelessWidget {
         final showRouteMap = currentOrder.status == 'out_for_delivery' &&
             currentOrder.dropoffLat != null &&
             currentOrder.dropoffLng != null;
-        final showReview = currentOrder.status == 'delivered' && isMine && userId != null;
+        final showReview = currentOrder.status == 'delivered' && isMine;
 
         return Scaffold(
           appBar: AppBar(title: Text('Order ${_shortId(currentOrder.id)}')),

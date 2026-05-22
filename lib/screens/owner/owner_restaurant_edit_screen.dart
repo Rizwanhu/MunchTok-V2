@@ -6,6 +6,7 @@ import '../../models/restaurant.dart';
 import '../../services/location_service.dart';
 import '../../services/restaurants_service.dart';
 import '../../widgets/osm_location_picker.dart';
+import '../../widgets/owner_reviews_panel.dart';
 
 class OwnerRestaurantEditScreen extends StatefulWidget {
   const OwnerRestaurantEditScreen({
@@ -130,6 +131,13 @@ class _OwnerRestaurantEditScreenState extends State<OwnerRestaurantEditScreen> {
                   onSelected: (p) => setState(() => _selected = p),
                   height: 280,
                 ),
+                const SizedBox(height: 20),
+                Text(
+                  'Ratings & reviews',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                OwnerReviewsPanel(restaurantId: widget.restaurantId),
                 const SizedBox(height: 24),
                 SizedBox(
                   height: 48,

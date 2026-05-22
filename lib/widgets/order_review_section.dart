@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/order.dart';
 import '../models/order_item.dart';
 import '../services/reviews_service.dart';
+import 'review_display.dart';
 
 class OrderReviewSection extends StatefulWidget {
   const OrderReviewSection({
@@ -92,25 +93,9 @@ class _OrderReviewSectionState extends State<OrderReviewSection> {
     }
 
     if (_existing != null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Your review', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Row(
-            children: List.generate(5, (i) {
-              return Icon(
-                i < _existing!.rating ? Icons.star : Icons.star_border,
-                color: Colors.amber,
-                size: 28,
-              );
-            }),
-          ),
-          if (_existing!.comment != null && _existing!.comment!.trim().isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(_existing!.comment!),
-          ],
-        ],
+      return OrderReviewDisplay(
+        review: _existing!,
+        title: 'Your review',
       );
     }
 
