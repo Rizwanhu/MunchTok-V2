@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'firebase_options.dart';
@@ -19,6 +20,14 @@ import 'screens/customer/dish_detail_screen.dart';
 import 'services/cache_service.dart';
 import 'theme/app_theme.dart';
 import 'services/messaging_service.dart';
+
+@pragma('vm:entry-point')
+Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  debugPrint('Background push received: ${message.messageId}');
+}
 
 Future<void> main() async {
 
@@ -36,6 +45,8 @@ Future<void> main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+
+  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
   // 4. Initialize Supabase
   // Uses .env values if available, otherwise falls back to your provided strings
@@ -56,8 +67,7 @@ Future<void> main() async {
   }
 
   // 6. Initialize Messaging (Push Notifications)
-  final messagingService = MessagingService();
-  await messagingService.initialize();
+  await MessagingService.instance.initialize();
 
   await CacheService.instance.init();
 

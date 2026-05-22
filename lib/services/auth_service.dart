@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_prefs.dart';
+import 'users_service.dart';
 
 class AuthService {
 
@@ -50,6 +51,10 @@ class AuthService {
         if (parsedRole == AppRole.customer) {
           await AppPrefs.clearOwnerRestaurantId();
         }
+      }
+
+      if (response.user != null) {
+        await UsersService.instance.ensureCurrentUserProfile();
       }
 
       return response;
@@ -109,6 +114,8 @@ class AuthService {
       if (role == AppRole.customer) {
         await AppPrefs.clearOwnerRestaurantId();
       }
+
+      await UsersService.instance.ensureCurrentUserProfile();
 
       return role;
 

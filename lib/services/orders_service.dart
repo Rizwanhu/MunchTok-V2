@@ -1,6 +1,8 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../bloc/cart_state.dart';
+import 'order_status_notifier_service.dart';
+import 'users_service.dart';
 
 class OrdersService {
   OrdersService._();
@@ -44,6 +46,9 @@ class OrdersService {
     if (user == null) {
       throw StateError('Not logged in');
     }
+
+    await UsersService.instance.ensureCurrentUserProfile();
+
     final restaurantId = cart.restaurantId;
     if (restaurantId == null || cart.items.isEmpty) {
       throw StateError('Cart is empty');
@@ -52,18 +57,22 @@ class OrdersService {
     final subtotal = cart.subtotal;
     final total = subtotal + deliveryFee + serviceFee;
 
-    // Note: dropoffAddress is currently not part of the SRS schema columns.
-    // We keep it client-side; only lat/lng are written to DB.
+    final payload = <String, dynamic>{
+      'customer_id': user.id,
+      'restaurant_id': restaurantId,
+      'status': 'pending',
+      'total_amount': total,
+      'dropoff_lat': dropoffLat,
+      'dropoff_lng': dropoffLng,
+    };
+    final address = dropoffAddress.trim();
+    if (address.isNotEmpty) {
+      payload['dropoff_address'] = address;
+    }
+
     final inserted = await _db
         .from('orders')
-        .insert({
-          'customer_id': user.id,
-          'restaurant_id': restaurantId,
-          'status': 'pending',
-          'total_amount': total,
-          'dropoff_lat': dropoffLat,
-          'dropoff_lng': dropoffLng,
-        })
+        .insert(payload)
         .select('id')
         .single();
 
@@ -86,29 +95,52 @@ class OrdersService {
   }
 
   /// Advances the order one step, only if the current status matches on DB.
-  Future<void> advanceOrder({
+  /// Returns true when the status was updated and a push was requested.
+  Future<bool> advanceOrder({
     required String orderId,
     required String currentStatus,
   }) async {
     final next = nextStatus(currentStatus);
-    if (next == null) return;
-    await _db
+    if (next == null) return false;
+    final updated = await _db
         .from('orders')
         .update({'status': next})
         .eq('id', orderId)
-        .eq('status', currentStatus);
+        .eq('status', currentStatus)
+        .select('id, customer_id, status')
+        .maybeSingle();
+
+    if (updated == null) return false;
+
+    await OrderStatusNotifierService.instance.notifyStatusChanged(
+      orderId: updated['id'].toString(),
+      customerId: updated['customer_id'].toString(),
+      newStatus: updated['status'].toString(),
+    );
+    return true;
   }
 
-  Future<void> cancelOrder({
+  Future<bool> cancelOrder({
     required String orderId,
     required String currentStatus,
   }) async {
-    if (!canCancel(currentStatus)) return;
-    await _db
+    if (!canCancel(currentStatus)) return false;
+    final updated = await _db
         .from('orders')
         .update({'status': 'cancelled'})
         .eq('id', orderId)
-        .eq('status', currentStatus);
+        .eq('status', currentStatus)
+        .select('id, customer_id, status')
+        .maybeSingle();
+
+    if (updated == null) return false;
+
+    await OrderStatusNotifierService.instance.notifyStatusChanged(
+      orderId: updated['id'].toString(),
+      customerId: updated['customer_id'].toString(),
+      newStatus: updated['status'].toString(),
+    );
+    return true;
   }
 }
 

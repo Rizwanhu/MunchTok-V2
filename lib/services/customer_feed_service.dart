@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/feed_reel.dart';
+import 'reviews_service.dart';
 
 class CustomerFeedService {
   CustomerFeedService._();
@@ -30,10 +31,24 @@ class CustomerFeedService {
           .limit(limit);
     }
 
-    return rows
+    final parsed = rows
         .whereType<Map<String, dynamic>>()
-        .map(FeedReel.fromSupabaseRow)
+        .map((row) => FeedReel.fromSupabaseRow(row))
         .where((r) => r.dish.mediaUrl.trim().isNotEmpty)
+        .toList();
+
+    final restaurantIds =
+        parsed.map((r) => r.dish.restaurantId).where((id) => id.isNotEmpty).toSet().toList();
+    final ratings = await ReviewsService.instance.fetchRatingsForRestaurants(restaurantIds);
+
+    return parsed
+        .map(
+          (r) => FeedReel(
+            dish: r.dish,
+            restaurantName: r.restaurantName,
+            restaurantRating: ratings[r.dish.restaurantId],
+          ),
+        )
         .toList();
   }
 }

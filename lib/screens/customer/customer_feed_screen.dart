@@ -9,6 +9,7 @@ import 'package:video_player/video_player.dart';
 import '../../bloc/cart_cubit.dart';
 import '../../bloc/cart_state.dart';
 import '../../models/feed_reel.dart';
+import '../../widgets/restaurant_rating_badge.dart';
 import '../../services/customer_feed_service.dart';
 import '../../services/reel_video_pool.dart';
 
@@ -532,6 +533,14 @@ class _DishVideoCardState extends State<_DishVideoCard> with SingleTickerProvide
                           ),
                         ),
                       ),
+                      if (reel.restaurantRating != null) ...[
+                        const SizedBox(width: 6),
+                        RestaurantRatingBadge(
+                          summary: reel.restaurantRating,
+                          compact: true,
+                          light: true,
+                        ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 8),

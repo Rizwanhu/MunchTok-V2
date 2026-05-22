@@ -1,11 +1,6 @@
 // This is a generated file; do not edit or check into version control.
-<<<<<<< HEAD
-FLUTTER_ROOT=C:\Flutter
-FLUTTER_APPLICATION_PATH=D:\app-development-keyboard-warriors
-=======
-FLUTTER_ROOT=D:\flutter\flutter
-FLUTTER_APPLICATION_PATH=C:\Users\FURQAN\Desktop\hackathon\keyboard\app
->>>>>>> 57da9019346db17ca050fc6a9faa6e451c9cd80d
+FLUTTER_ROOT=C:\src\flutter
+FLUTTER_APPLICATION_PATH=C:\Users\Admin\OneDrive\Desktop\MunchTok
 COCOAPODS_PARALLEL_CODE_SIGN=true
 FLUTTER_TARGET=lib\main.dart
 FLUTTER_BUILD_DIR=build

@@ -89,11 +89,11 @@ class CustomerOrdersScreen extends StatelessWidget {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(14),
                   onTap: () {
-                    // Navigator.of(context).push(
-                    //   MaterialPageRoute(
-                    //     builder: (_) => CustomerOrderDetailScreen(order: o),
-                    //   ),
-                    // );
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => CustomerOrderDetailScreen(order: o),
+                      ),
+                    );
                   },
                   child: Padding(
                     padding: const EdgeInsets.all(14),

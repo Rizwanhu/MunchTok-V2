@@ -1,11 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../bloc/cart_cubit.dart';
 import '../../bloc/cart_state.dart';
+import '../../services/location_service.dart';
 import '../../services/orders_service.dart';
 import '../../services/payment_service.dart';
+import '../../widgets/osm_location_picker.dart';
 import 'order_confirmation_screen.dart';
 
 class CheckoutScreen extends StatefulWidget {
@@ -17,10 +20,24 @@ class CheckoutScreen extends StatefulWidget {
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
   final _address = TextEditingController();
+  LatLng? _dropoff;
   bool _busy = false;
 
   static const _deliveryFee = 150;
   static const _serviceFee = 30;
+
+  @override
+  void initState() {
+    super.initState();
+    _initLocation();
+  }
+
+  Future<void> _initLocation() async {
+    if (kIsWeb) return;
+    final gps = await LocationService.instance.getCurrentLatLng();
+    if (!mounted || gps == null) return;
+    setState(() => _dropoff = gps);
+  }
 
   @override
   void dispose() {
@@ -31,7 +48,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Future<void> _placeOrder(CartState cart) async {
     if (_address.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter delivery address')),
+        const SnackBar(content: Text('Please enter delivery address label (e.g. home, street)')),
+      );
+      return;
+    }
+
+    final dropoff = _dropoff ?? (kIsWeb ? kDefaultMapCenter : null);
+    if (dropoff == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tap the map to choose your precise delivery location.')),
       );
       return;
     }
@@ -77,16 +102,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         }
       }
 
-      // Payment succeeded (or web demo): create the order in Supabase
-      // Demo defaults (until location flow is implemented)
-      const demoLat = 31.5204; // Lahore
-      const demoLng = 74.3587;
-
       final orderId = await OrdersService.instance.createOrderFromCart(
         cart: cart,
         dropoffAddress: _address.text.trim(),
-        dropoffLat: demoLat,
-        dropoffLng: demoLng,
+        dropoffLat: dropoff.latitude,
+        dropoffLng: dropoff.longitude,
         deliveryFee: _deliveryFee,
         serviceFee: _serviceFee,
       );
@@ -101,9 +121,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to place order: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Failed to place order: $e')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -127,10 +147,33 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              Text(
+                'Delivery location',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Tap the map for a precise drop-off point, or use My location.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 10),
+              OsmLocationPicker(
+                selected: _dropoff,
+                initialCenter: _dropoff,
+                onSelected: (p) => setState(() => _dropoff = p),
+                onPlaceLabel: (label) {
+                  if (_address.text.trim().isEmpty) {
+                    _address.text = label.split(',').first.trim();
+                  }
+                },
+                height: 240,
+              ),
+              const SizedBox(height: 16),
               TextField(
                 controller: _address,
                 decoration: const InputDecoration(
-                  labelText: 'Delivery address',
+                  labelText: 'Address label',
+                  hintText: 'e.g. Home — 12 Main St, Apt 4',
                   border: OutlineInputBorder(),
                 ),
                 minLines: 2,
@@ -143,7 +186,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   children: [
                     _Row(label: 'Subtotal', value: 'Rs $subtotal'),
                     const SizedBox(height: 8),
-                    const _Row(label: 'Delivery fee', value: 'Rs $_deliveryFee'),
+                    const _Row(
+                      label: 'Delivery fee',
+                      value: 'Rs $_deliveryFee',
+                    ),
                     const SizedBox(height: 8),
                     const _Row(label: 'Service fee', value: 'Rs $_serviceFee'),
                     const Divider(height: 24),
@@ -156,13 +202,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 height: 48,
                 child: FilledButton(
                   onPressed: _busy ? null : () => _placeOrder(cart),
-                  child: _busy
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(kIsWeb ? 'Place order' : 'Pay & place order'),
+                  child:
+                      _busy
+                          ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                          : Text(kIsWeb ? 'Place order' : 'Pay & place order'),
                 ),
               ),
             ],
@@ -182,10 +229,7 @@ class _Card extends StatelessWidget {
     return Material(
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
       borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: child,
-      ),
+      child: Padding(padding: const EdgeInsets.all(16), child: child),
     );
   }
 }
@@ -199,9 +243,12 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = bold
-        ? Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)
-        : Theme.of(context).textTheme.bodyMedium;
+    final style =
+        bold
+            ? Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)
+            : Theme.of(context).textTheme.bodyMedium;
     return Row(
       children: [
         Expanded(child: Text(label, style: style)),
@@ -210,4 +257,3 @@ class _Row extends StatelessWidget {
     );
   }
 }
-

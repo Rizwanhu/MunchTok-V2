@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../models/dish.dart';
+import '../../models/restaurant.dart';
 import '../../services/owner_menu_service.dart';
+import '../../services/restaurants_service.dart';
 import 'owner_add_dish_screen.dart';
+import 'owner_restaurant_edit_screen.dart';
 
 class OwnerMenuScreen extends StatefulWidget {
   const OwnerMenuScreen({super.key});
@@ -20,18 +23,25 @@ class _OwnerMenuScreenState extends State<OwnerMenuScreen> {
 
   Future<List<Dish>>? _future;
   String? _activeRestaurantId;
+  Restaurant? _restaurant;
 
   Future<void> _reload() async {
     setState(() {
       _future = null;
       _activeRestaurantId = null;
+      _restaurant = null;
     });
 
     final restaurantId = await OwnerMenuService.instance.ensureMyRestaurantExists();
+    Restaurant? restaurant;
+    if (restaurantId != null && restaurantId.trim().isNotEmpty) {
+      restaurant = await RestaurantsService.instance.fetchMyRestaurantById(restaurantId);
+    }
     if (!mounted) return;
 
     setState(() {
       _activeRestaurantId = restaurantId;
+      _restaurant = restaurant;
       _future = OwnerMenuService.instance.fetchMyDishes();
     });
   }
@@ -76,35 +86,61 @@ class _OwnerMenuScreenState extends State<OwnerMenuScreen> {
                 _activeRestaurantId!.trim().isNotEmpty) ...[
               Card(
                 color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.35),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.store_mall_directory_outlined,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Your restaurant',
-                              style: Theme.of(context).textTheme.labelMedium,
-                            ),
-                            Text(
-                              _activeRestaurantId!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    fontFamily: 'monospace',
-                                  ),
-                            ),
-                          ],
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () async {
+                    final id = _activeRestaurantId;
+                    if (id == null) return;
+                    final saved = await Navigator.of(context).push<bool>(
+                      MaterialPageRoute(
+                        builder: (_) => OwnerRestaurantEditScreen(
+                          restaurantId: id,
+                          initial: _restaurant,
                         ),
                       ),
-                    ],
+                    );
+                    if (saved == true) await _reload();
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.store_mall_directory_outlined,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Your restaurant',
+                                style: Theme.of(context).textTheme.labelMedium,
+                              ),
+                              Text(
+                                _restaurant?.name.trim().isNotEmpty == true
+                                    ? _restaurant!.name
+                                    : 'Tap to set name & location',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                              ),
+                              if (_restaurant != null && !_restaurant!.hasValidLocation)
+                                Text(
+                                  'Location not set — tap to pick on map',
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                        color: Theme.of(context).colorScheme.error,
+                                      ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.edit_location_alt_outlined),
+                      ],
+                    ),
                   ),
                 ),
               ),

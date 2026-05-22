@@ -8,6 +8,7 @@ class Order {
     required this.createdAt,
     this.dropoffLat,
     this.dropoffLng,
+    this.dropoffAddress,
     this.courierLat,
     this.courierLng,
   });
@@ -20,6 +21,7 @@ class Order {
   final DateTime createdAt;
   final double? dropoffLat;
   final double? dropoffLng;
+  final String? dropoffAddress;
   final double? courierLat;
   final double? courierLng;
 
@@ -32,6 +34,7 @@ class Order {
       totalAmount: (json['total_amount'] as num?) ?? 0,
       dropoffLat: (json['dropoff_lat'] as num?)?.toDouble(),
       dropoffLng: (json['dropoff_lng'] as num?)?.toDouble(),
+      dropoffAddress: json['dropoff_address']?.toString(),
       courierLat: (json['courier_lat'] as num?)?.toDouble(),
       courierLng: (json['courier_lng'] as num?)?.toDouble(),
       createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()) ??

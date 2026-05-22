@@ -9,6 +9,7 @@ import 'screens/owner/owner_shell.dart';
 import 'services/app_prefs.dart';
 import 'services/owner_menu_service.dart';
 import 'services/simulator_service.dart';
+import 'services/users_service.dart';
 
 class AppRoot extends StatefulWidget {
   const AppRoot({super.key});
@@ -89,6 +90,8 @@ class _AppRootState extends State<AppRoot> {
 
           return const LoginScreen();
         }
+
+        UsersService.instance.ensureCurrentUserProfile();
 
         // ================= ROLE =================
 
