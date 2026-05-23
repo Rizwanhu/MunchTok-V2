@@ -14,6 +14,16 @@ class CartState {
         (sum, item) => sum + (item.dish.price * item.quantity),
       );
 
+  /// Highest per-dish delivery fee in the cart (one delivery charge per order).
+  num get deliveryFee {
+    if (items.isEmpty) return 0;
+    return items
+        .map((e) => e.dish.deliveryFee)
+        .fold<num>(0, (max, fee) => fee > max ? fee : max);
+  }
+
+  num get total => subtotal + deliveryFee;
+
   int get totalQuantity =>
       items.fold<int>(0, (sum, item) => sum + item.quantity);
 

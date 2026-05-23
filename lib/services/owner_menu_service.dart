@@ -79,6 +79,12 @@ class OwnerMenuService {
         .toList();
   }
 
+  Future<Dish?> fetchDishById(String dishId) async {
+    final row = await _db.from('dishes').select().eq('id', dishId).maybeSingle();
+    if (row == null) return null;
+    return Dish.fromJson(row);
+  }
+
   Future<List<Dish>> fetchByRestaurant(String restaurantId, {int limit = 100}) async {
     final rows = await _db
         .from('dishes')
@@ -146,6 +152,7 @@ class OwnerMenuService {
     required String name,
     required num price,
     required String mediaUrl,
+    required num deliveryFee,
     String? description,
     List<String> dietaryFlags = const [],
   }) async {
@@ -155,8 +162,29 @@ class OwnerMenuService {
       'description': description,
       'price': price,
       'media_url': mediaUrl,
+      'delivery_fee': deliveryFee,
       'dietary_flags': dietaryFlags,
     });
+  }
+
+  Future<void> updateDish({
+    required String dishId,
+    required String name,
+    required num price,
+    required num deliveryFee,
+    String? mediaUrl,
+    String? description,
+    List<String>? dietaryFlags,
+  }) async {
+    final updates = <String, dynamic>{
+      'name': name,
+      'price': price,
+      'delivery_fee': deliveryFee,
+      if (description != null) 'description': description,
+      if (dietaryFlags != null) 'dietary_flags': dietaryFlags,
+      if (mediaUrl != null && mediaUrl.trim().isNotEmpty) 'media_url': mediaUrl.trim(),
+    };
+    await _db.from('dishes').update(updates).eq('id', dishId);
   }
 }
 

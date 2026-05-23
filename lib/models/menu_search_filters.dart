@@ -28,6 +28,9 @@ class MenuSearchFilters {
     'spicy',
     'halal',
     'gluten-free',
+    'dessert',
+    'breakfast',
+    'drinks',
   };
 
   factory MenuSearchFilters.fromAiJson(Map<String, dynamic> json) {
@@ -111,6 +114,18 @@ class MenuSearchFilters {
         RegExp(r'\bgf\b').hasMatch(lower)) {
       mergeFlags(const ['gluten-free']);
     }
+    if (lower.contains('dessert') ||
+        lower.contains('sweet') ||
+        lower.contains('cake') ||
+        lower.contains('ice cream')) {
+      mergeFlags(const ['dessert']);
+    }
+    if (lower.contains('breakfast') || lower.contains('brunch')) {
+      mergeFlags(const ['breakfast']);
+    }
+    if (RegExp(r'\bdrink(s)?\b|\bbeverage(s)?\b|\bjuice\b|\bsmoothie\b').hasMatch(lower)) {
+      mergeFlags(const ['drinks']);
+    }
     out = out.copyWith(dietaryFlags: flagSet.toList()..sort());
 
     var keywords = <String>{...out.cuisineKeywords};
@@ -181,6 +196,12 @@ List<String> _normalizeDietary(List<String> raw) {
       syn = 'gluten-free';
     } else if (t.contains('gluten') && t.contains('free')) {
       syn = 'gluten-free';
+    } else if (t == 'dessert' || t == 'sweet' || t == 'sweets') {
+      syn = 'dessert';
+    } else if (t == 'breakfast' || t == 'brunch') {
+      syn = 'breakfast';
+    } else if (t == 'drinks' || t == 'drink' || t == 'beverage' || t == 'beverages') {
+      syn = 'drinks';
     } else {
       syn = t.replaceAll('_', '-');
     }

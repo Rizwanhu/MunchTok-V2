@@ -39,8 +39,7 @@ class OrdersService {
     required String dropoffAddress,
     required double dropoffLat,
     required double dropoffLng,
-    num deliveryFee = 150,
-    num serviceFee = 30,
+    num? deliveryFee,
   }) async {
     final user = _db.auth.currentUser;
     if (user == null) {
@@ -55,7 +54,8 @@ class OrdersService {
     }
 
     final subtotal = cart.subtotal;
-    final total = subtotal + deliveryFee + serviceFee;
+    final fee = deliveryFee ?? cart.deliveryFee;
+    final total = subtotal + fee;
 
     final payload = <String, dynamic>{
       'customer_id': user.id,

@@ -23,9 +23,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   LatLng? _dropoff;
   bool _busy = false;
 
-  static const _deliveryFee = 150;
-  static const _serviceFee = 30;
-
   @override
   void initState() {
     super.initState();
@@ -63,7 +60,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     setState(() => _busy = true);
     try {
-      final total = cart.subtotal + _deliveryFee + _serviceFee;
+      final deliveryFee = cart.deliveryFee;
+      final total = cart.subtotal + deliveryFee;
 
       if (kIsWeb) {
         if (mounted) {
@@ -107,8 +105,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         dropoffAddress: _address.text.trim(),
         dropoffLat: dropoff.latitude,
         dropoffLng: dropoff.longitude,
-        deliveryFee: _deliveryFee,
-        serviceFee: _serviceFee,
+        deliveryFee: deliveryFee,
       );
 
       if (!mounted) return;
@@ -140,7 +137,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         }
 
         final subtotal = cart.subtotal;
-        final total = subtotal + _deliveryFee + _serviceFee;
+        final deliveryFee = cart.deliveryFee;
+        final total = subtotal + deliveryFee;
 
         return Scaffold(
           appBar: AppBar(title: const Text('Checkout')),
@@ -186,12 +184,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   children: [
                     _Row(label: 'Subtotal', value: 'Rs $subtotal'),
                     const SizedBox(height: 8),
-                    const _Row(
+                    _Row(
                       label: 'Delivery fee',
-                      value: 'Rs $_deliveryFee',
+                      value: deliveryFee == 0 ? 'Free' : 'Rs $deliveryFee',
                     ),
-                    const SizedBox(height: 8),
-                    const _Row(label: 'Service fee', value: 'Rs $_serviceFee'),
                     const Divider(height: 24),
                     _Row(label: 'Total', value: 'Rs $total', bold: true),
                   ],

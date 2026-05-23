@@ -86,7 +86,7 @@ User request: "$query"
 
 Return ONLY valid JSON (no markdown). Use this shape and keys exactly:
 {
-  "dietary_flags": ["vegetarian"|"vegan"|"spicy"|"halal"|"gluten-free", ...],
+  "dietary_flags": ["vegetarian"|"vegan"|"spicy"|"halal"|"gluten-free"|"dessert"|"breakfast"|"drinks", ...],
   "cuisine": "high-level cuisine label or null (e.g. Japanese, Italian)",
   "cuisine_keywords": ["sushi", "ramen", ...],
   "text_search_terms": ["extra tokens to match in dish name/description, or empty"],
@@ -100,6 +100,7 @@ Rules:
 - Map "hot", "chili" -> include "spicy" in dietary_flags when they mean spice heat.
 - Map "gluten free", "celiac", "GF" -> "gluten-free".
 - "veg" / vegetarian requests -> "vegetarian".
+- "dessert", "sweet", "cake" -> "dessert". "breakfast", "brunch" -> "breakfast". "drinks", "beverage" -> "drinks".
 - Budget phrases like "under 500", "below 300", "less than 200" -> max_price (use the same currency unit as in the text; numbers only).
 - "popular", "trending", "right now", "what's hot" -> sort_popularity "high" or "trending" (trending if they emphasize new/now).
 - "near me", "nearby", "close" -> distance.mode "near_me" (max_km null means app default ~25km).
@@ -110,6 +111,7 @@ Examples:
 - "Something spicy and vegetarian under 500" -> dietary_flags ["spicy","vegetarian"], max_price 500
 - "What's popular near me right now" -> sort_popularity "high", distance {"mode":"near_me","max_km":null}
 - "I want sushi but I'm gluten-free" -> dietary_flags ["gluten-free"], cuisine "Japanese", cuisine_keywords ["sushi","maki","sashimi"]
+- "Dessert near me" -> dietary_flags ["dessert"], distance {"mode":"near_me","max_km":null}
 ''';
 
     try {

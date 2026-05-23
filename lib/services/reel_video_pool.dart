@@ -13,41 +13,74 @@ bool reelLooksLikeVideoUrl(String url) {
       u.contains('video');
 }
 
-/// Pre-initializes a small window of reel videos (current ±1) so swipes feel
-/// instant. Controllers outside the window are disposed after a short debounce.
+/// Pre-initializes reel videos around the current index for faster playback.
 class ReelVideoPool {
   final Map<String, VideoPlayerController> _byUrl = {};
+  final Map<String, Future<void>> _initFutures = {};
   Timer? _pruneTimer;
+
+  static const _windowOffsets = [-2, -1, 0, 1, 2];
 
   VideoPlayerController? controllerFor(String rawUrl) {
     final u = rawUrl.trim();
-    final c = _byUrl[u];
-    if (c != null && c.value.isInitialized) return c;
-    return null;
+    return _byUrl[u];
   }
 
-  /// Ensure [index-1 .. index+1] are initialized in parallel; debounce-prune the rest.
+  bool isReady(String rawUrl) {
+    final c = controllerFor(rawUrl);
+    return c != null && c.value.isInitialized;
+  }
+
+  /// Preload the first reel before showing the feed UI.
+  Future<void> warmFirst(List<FeedReel> reels) async {
+    if (reels.isEmpty) return;
+    final url = reels.first.dish.mediaUrl.trim();
+    if (url.isEmpty || !reelLooksLikeVideoUrl(url)) return;
+    await _ensure(url);
+  }
+
   Future<void> warmWindow(List<FeedReel> reels, int index) async {
     if (reels.isEmpty) return;
     final center = index.clamp(0, reels.length - 1);
 
     final urls = <String>{};
-    for (final off in const [-1, 0, 1]) {
+    for (final off in _windowOffsets) {
       final j = center + off;
       if (j < 0 || j >= reels.length) continue;
       final u = reels[j].dish.mediaUrl.trim();
       if (u.isNotEmpty && reelLooksLikeVideoUrl(u)) urls.add(u);
     }
 
-    await Future.wait(urls.map(_ensure));
+    // Initialize current video first, then neighbors in parallel.
+    final ordered = <String>[];
+    final centerUrl = reels[center].dish.mediaUrl.trim();
+    if (urls.contains(centerUrl)) {
+      ordered.add(centerUrl);
+    }
+    ordered.addAll(urls.where((u) => u != centerUrl));
+
+    if (ordered.isEmpty) return;
+    await _ensure(ordered.first);
+    if (ordered.length > 1) {
+      await Future.wait(ordered.skip(1).map(_ensure));
+    }
 
     _pruneTimer?.cancel();
-    _pruneTimer = Timer(const Duration(milliseconds: 520), () {
+    _pruneTimer = Timer(const Duration(milliseconds: 400), () {
       _pruneKeeping(reels, center);
     });
   }
 
-  Future<void> _ensure(String url) async {
+  Future<void> _ensure(String url) {
+    final existing = _initFutures[url];
+    if (existing != null) return existing;
+
+    final future = _initController(url);
+    _initFutures[url] = future;
+    return future.whenComplete(() => _initFutures.remove(url));
+  }
+
+  Future<void> _initController(String url) async {
     final existing = _byUrl[url];
     if (existing != null) {
       if (existing.value.isInitialized) return;
@@ -79,7 +112,7 @@ class ReelVideoPool {
 
   void _pruneKeeping(List<FeedReel> reels, int center) {
     final keep = <String>{};
-    for (final off in const [-1, 0, 1]) {
+    for (final off in _windowOffsets) {
       final j = center + off;
       if (j < 0 || j >= reels.length) continue;
       final u = reels[j].dish.mediaUrl.trim();
@@ -97,6 +130,7 @@ class ReelVideoPool {
   void clear() {
     _pruneTimer?.cancel();
     _pruneTimer = null;
+    _initFutures.clear();
     for (final c in _byUrl.values) {
       c.dispose();
     }

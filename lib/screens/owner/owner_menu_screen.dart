@@ -86,12 +86,12 @@ class _OwnerMenuScreenState extends State<OwnerMenuScreen> {
             );
             return;
           }
-          await Navigator.of(context).push(
+          final added = await Navigator.of(context).push<bool>(
             MaterialPageRoute(
               builder: (_) => OwnerAddDishScreen(restaurantId: id),
             ),
           );
-          await _reload();
+          if (added == true) await _reload();
         },
         icon: const Icon(Icons.add),
         label: const Text('Add dish'),
@@ -259,49 +259,74 @@ class _OwnerMenuScreenState extends State<OwnerMenuScreen> {
                           itemBuilder: (context, i) {
                             final d = dishes[i];
                             return Card(
-                              child: Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: Row(
-                                  children: [
-                                    CircleAvatar(
-                                      backgroundColor: Theme.of(context)
-                                          .colorScheme
-                                          .secondaryContainer,
-                                      foregroundColor: Theme.of(context)
-                                          .colorScheme
-                                          .onSecondaryContainer,
-                                      child: const Icon(Icons.fastfood),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            d.name,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .titleMedium,
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Row(
-                                            children: [
-                                              Text('Rs ${d.price}'),
-                                              if (_dishRatings[d.id] != null) ...[
-                                                const SizedBox(width: 10),
-                                                RestaurantRatingBadge(
-                                                  summary: _dishRatings[d.id],
-                                                  compact: true,
-                                                ),
-                                              ],
-                                            ],
-                                          ),
-                                        ],
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(14),
+                                onTap: () async {
+                                  final id = _activeRestaurantId;
+                                  if (id == null) return;
+                                  final saved = await Navigator.of(context).push<bool>(
+                                    MaterialPageRoute(
+                                      builder: (_) => OwnerAddDishScreen(
+                                        restaurantId: id,
+                                        existing: d,
                                       ),
                                     ),
-                                    const Icon(Icons.chevron_right),
-                                  ],
+                                  );
+                                  if (saved == true) await _reload();
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.all(14),
+                                  child: Row(
+                                    children: [
+                                      CircleAvatar(
+                                        backgroundColor: Theme.of(context)
+                                            .colorScheme
+                                            .secondaryContainer,
+                                        foregroundColor: Theme.of(context)
+                                            .colorScheme
+                                            .onSecondaryContainer,
+                                        child: const Icon(Icons.fastfood),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              d.name,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .titleMedium,
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Row(
+                                              children: [
+                                                Text('Rs ${d.price}'),
+                                                const SizedBox(width: 8),
+                                                Text(
+                                                  d.deliveryFee == 0
+                                                      ? '· Free delivery'
+                                                      : '· Delivery Rs ${d.deliveryFee}',
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .bodySmall,
+                                                ),
+                                              ],
+                                            ),
+                                            if (_dishRatings[d.id] != null) ...[
+                                              const SizedBox(height: 4),
+                                              RestaurantRatingBadge(
+                                                summary: _dishRatings[d.id],
+                                                compact: true,
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                      const Icon(Icons.edit_outlined),
+                                    ],
+                                  ),
                                 ),
                               ),
                             );

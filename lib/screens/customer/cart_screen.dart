@@ -124,10 +124,8 @@ class _TotalsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // TODO: replace with real values & checkout screen per SRS
-    final deliveryFee = 150;
-    final serviceFee = 30;
-    final total = subtotal + deliveryFee + serviceFee;
+    final deliveryFee = context.read<CartCubit>().state.deliveryFee;
+    final total = subtotal + deliveryFee;
 
     return Material(
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -138,9 +136,10 @@ class _TotalsCard extends StatelessWidget {
           children: [
             _Row(label: 'Subtotal', value: 'Rs $subtotal'),
             const SizedBox(height: 8),
-            _Row(label: 'Delivery fee', value: 'Rs $deliveryFee'),
-            const SizedBox(height: 8),
-            _Row(label: 'Service fee', value: 'Rs $serviceFee'),
+            _Row(
+              label: 'Delivery fee',
+              value: deliveryFee == 0 ? 'Free' : 'Rs $deliveryFee',
+            ),
             const Divider(height: 24),
             _Row(label: 'Total', value: 'Rs $total', bold: true),
             const SizedBox(height: 12),

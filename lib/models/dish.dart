@@ -5,6 +5,7 @@ class Dish {
     required this.name,
     required this.price,
     required this.mediaUrl,
+    this.deliveryFee = 0,
     this.description,
     this.dietaryFlags = const [],
     this.cuisine,
@@ -16,6 +17,7 @@ class Dish {
   final String name;
   final num price;
   final String mediaUrl;
+  final num deliveryFee;
   final String? description;
   final List<String> dietaryFlags;
   final String? cuisine;
@@ -29,6 +31,7 @@ class Dish {
       description: json['description']?.toString(),
       price: (json['price'] as num?) ?? 0,
       mediaUrl: (json['media_url'] ?? '').toString(),
+      deliveryFee: (json['delivery_fee'] as num?) ?? 0,
       dietaryFlags: (json['dietary_flags'] as List?)
               ?.map((e) => e.toString())
               .toList() ??
@@ -49,6 +52,9 @@ class Dish {
       final name = (args['name'] ?? 'Dish').toString();
       final price = args['price'] is num ? args['price'] as num : num.tryParse('${args['price']}') ?? 0;
       final mediaUrl = (args['media_url'] ?? args['mediaUrl'] ?? '').toString();
+      final deliveryFee = args['delivery_fee'] is num
+          ? args['delivery_fee'] as num
+          : num.tryParse('${args['delivery_fee'] ?? args['deliveryFee'] ?? 0}') ?? 0;
       final description = args['description']?.toString();
       final dietaryFlags = (args['dietary_flags'] as List?)?.map((e) => e.toString()).toList() ??
           (args['dietaryFlags'] as List?)?.map((e) => e.toString()).toList() ??
@@ -60,6 +66,7 @@ class Dish {
         name: name,
         price: price,
         mediaUrl: mediaUrl,
+        deliveryFee: deliveryFee,
         description: description,
         dietaryFlags: dietaryFlags,
         cuisine: cuisine,

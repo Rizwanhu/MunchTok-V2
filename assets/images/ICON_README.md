@@ -29,4 +29,6 @@ Android **adaptive icons** only show the center ~66% of the image. If the logo i
 
 ## Current setup
 
-Uses `app_icon.png` with **40% inset** so more of the logo fits in the safe zone. Text may still be slightly clipped on some launchers.
+Uses `app_icon_foreground.png` (logo only, transparent) with **16% inset** and orange `#E45E1A` adaptive background.
+
+After changing either PNG, run: `dart run flutter_launcher_icons`

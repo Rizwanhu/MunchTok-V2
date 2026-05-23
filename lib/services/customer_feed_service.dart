@@ -17,7 +17,7 @@ class CustomerFeedService {
       rows = await _db
           .from('dishes')
           .select(
-            'id, restaurant_id, name, description, price, media_url, dietary_flags, cuisine, popularity_score, created_at, restaurants(name)',
+            'id, restaurant_id, name, description, price, delivery_fee, media_url, dietary_flags, cuisine, popularity_score, created_at, restaurants(name)',
           )
           .order('created_at', ascending: false)
           .limit(limit);

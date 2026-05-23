@@ -56,8 +56,14 @@ class _DiscoveryFeedScreenState extends State<DiscoveryFeedScreen> {
         }
       });
       if (list.isNotEmpty) {
-        await _videoPool.warmWindow(list, _currentIndex);
-        if (mounted) setState(() {});
+        unawaited(
+          _videoPool.warmFirst(list).then((_) async {
+            if (!mounted) return;
+            setState(() {});
+            await _videoPool.warmWindow(list, _currentIndex);
+            if (mounted) setState(() {});
+          }),
+        );
       }
     } catch (e) {
       if (!mounted) return;
@@ -585,6 +591,35 @@ class _DishVideoCardState extends State<_DishVideoCard> with SingleTickerProvide
                       ),
                     ],
                   ),
+                  if (dish.deliveryFee == 0) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF22C55E).withOpacity(0.9),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        'FREE DELIVERY',
+                        style: GoogleFonts.dmSans(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                    ),
+                  ] else if (dish.deliveryFee > 0) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Delivery Rs ${dish.deliveryFee.round()}',
+                      style: GoogleFonts.dmSans(
+                        color: Colors.white.withOpacity(0.75),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   Row(
                     children: [
@@ -702,13 +737,43 @@ class _FeedMediaBackgroundState extends State<_FeedMediaBackground> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _syncPooledPlayback();
       });
-    } else if (_isVideo && widget.pooled == null) {
-      _localFallbackTimer = Timer(const Duration(milliseconds: 850), () {
-        if (!mounted) return;
-        if (widget.pooled != null || _localVideo != null || _localFailed) return;
-        _initLocalVideo();
-      });
+    } else if (_isVideo) {
+      _scheduleLocalFallback();
     }
+  }
+
+  void _scheduleLocalFallback() {
+    _localFallbackTimer?.cancel();
+    if (widget.pooled != null) {
+      final pooled = widget.pooled!;
+      if (pooled.value.isInitialized) {
+        _syncPooledPlayback();
+        return;
+      }
+      void listener() {
+        if (!mounted) return;
+        if (pooled.value.isInitialized) {
+          pooled.removeListener(listener);
+          _localFallbackTimer?.cancel();
+          setState(() {});
+          _syncPooledPlayback();
+        }
+      }
+      pooled.addListener(listener);
+      _localFallbackTimer = Timer(const Duration(milliseconds: 1200), () {
+        pooled.removeListener(listener);
+        if (!mounted) return;
+        if (!_localFailed && _localVideo == null && !pooled.value.isInitialized) {
+          _initLocalVideo();
+        }
+      });
+      return;
+    }
+    _localFallbackTimer = Timer(const Duration(milliseconds: 200), () {
+      if (!mounted) return;
+      if (widget.pooled != null || _localVideo != null || _localFailed) return;
+      _initLocalVideo();
+    });
   }
 
   Future<void> _initLocalVideo() async {
@@ -781,40 +846,32 @@ class _FeedMediaBackgroundState extends State<_FeedMediaBackground> {
       _localFailed = false;
       if (isVideo && widget.pooled != null) {
         _syncPooledPlayback();
-      } else if (isVideo && widget.pooled == null) {
-        _localFallbackTimer = Timer(const Duration(milliseconds: 850), () {
-          if (!mounted) return;
-          if (widget.pooled != null || _localVideo != null || _localFailed) return;
-          _initLocalVideo();
-        });
+      } else if (isVideo) {
+        _scheduleLocalFallback();
       }
       return;
     }
 
     if (isVideo && widget.pooled != null) {
-      if (oldWidget.pooled == null && widget.pooled != null) {
-        _localFallbackTimer?.cancel();
-      }
       if (oldWidget.pooled != widget.pooled ||
           oldWidget.isActive != widget.isActive ||
-          oldWidget.isMuted != widget.isMuted) {
-        _syncPooledPlayback();
+          oldWidget.isMuted != widget.isMuted ||
+          !oldWidget.pooled!.value.isInitialized && widget.pooled!.value.isInitialized) {
+        if (widget.pooled!.value.isInitialized) {
+          _syncPooledPlayback();
+          if (mounted) setState(() {});
+        } else {
+          _scheduleLocalFallback();
+        }
       }
     } else if (isVideo && _localVideo != null && _localVideo!.value.isInitialized) {
       if (oldWidget.isActive != widget.isActive || oldWidget.isMuted != widget.isMuted) {
         _applyLocalPlayback();
       }
     } else if (wasVideo != isVideo && isVideo) {
-      if (widget.pooled == null) {
-        _initLocalVideo();
-      }
+      _scheduleLocalFallback();
     } else if (isVideo && widget.pooled == null && oldWidget.pooled != null) {
-      _localFallbackTimer?.cancel();
-      _localFallbackTimer = Timer(const Duration(milliseconds: 850), () {
-        if (!mounted) return;
-        if (widget.pooled != null || _localVideo != null || _localFailed) return;
-        _initLocalVideo();
-      });
+      _scheduleLocalFallback();
     }
   }
 
