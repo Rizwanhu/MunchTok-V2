@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../../models/order.dart';
 import '../../services/orders_query_service.dart';
 import '../../services/owner_menu_service.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/munch_ui.dart';
 import 'owner_order_detail_screen.dart';
 
 class OwnerOrdersScreen extends StatelessWidget {
@@ -10,9 +12,7 @@ class OwnerOrdersScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Orders'),
-      ),
+      appBar: AppBar(title: const Text('Orders')),
       body: FutureBuilder<String?>(
         future: OwnerMenuService.instance.ensureMyRestaurantExists(),
         builder: (context, restaurantsSnap) {
@@ -22,35 +22,23 @@ class OwnerOrdersScreen extends StatelessWidget {
 
           final restaurantId = restaurantsSnap.data?.trim();
           if (restaurantId == null || restaurantId.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.storefront_outlined,
-                      size: 56,
-                      color: Theme.of(context).colorScheme.outline,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'No restaurant found',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Could not create or load your restaurant. '
-                      'Apply the Supabase migration for owner RLS on `restaurants`, then try again.',
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              ),
+            return const MunchEmptyState(
+              icon: Icons.storefront_outlined,
+              title: 'No restaurant found',
+              subtitle:
+                  'Set up your restaurant from the Menu tab, then orders will appear here.',
             );
           }
 
-          return StreamBuilder<List<Order>>(
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const MunchScreenIntro(
+                title: 'Incoming orders',
+                subtitle: 'Tap an order to advance status or view details',
+              ),
+              Expanded(
+                child: StreamBuilder<List<Order>>(
             stream: OrdersQueryService.instance.watchLatest(
               restaurantId: restaurantId,
             ),
@@ -60,87 +48,38 @@ class OwnerOrdersScreen extends StatelessWidget {
               }
               final orders = snap.data ?? const [];
               if (orders.isEmpty) {
-                return Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.inbox_outlined,
-                          size: 56,
-                          color: Theme.of(context).colorScheme.outline,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'No incoming orders',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Restaurant: ${_shortId(restaurantId)}',
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
+                return const MunchEmptyState(
+                  icon: Icons.inbox_outlined,
+                  title: 'No incoming orders',
+                  subtitle: 'New customer orders will show up here in real time.',
                 );
               }
 
               return ListView.separated(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 itemCount: orders.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 12),
+                separatorBuilder: (_, __) => const SizedBox(height: 10),
                 itemBuilder: (context, i) {
                   final o = orders[i];
-                  return Card(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => OwnerOrderDetailScreen(order: o),
-                          ),
-                        );
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Row(
-                          children: [
-                            CircleAvatar(
-                              backgroundColor: Theme.of(context)
-                                  .colorScheme
-                                  .secondaryContainer,
-                              foregroundColor:
-                                  Theme.of(context).colorScheme.onSecondaryContainer,
-                              child: const Icon(Icons.receipt_long),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Order ${_shortId(o.id)}',
-                                    style: Theme.of(context).textTheme.titleMedium,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Total: Rs ${o.totalAmount}',
-                                    style: Theme.of(context).textTheme.bodyMedium,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            _StatusChip(status: o.status),
-                          ],
+                  return MunchListCard(
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => OwnerOrderDetailScreen(order: o),
                         ),
-                      ),
-                    ),
+                      );
+                    },
+                    leading: const MunchAccentAvatar(icon: Icons.receipt_long),
+                    title: 'Order ${_shortId(o.id)}',
+                    subtitle: Text('Total Rs ${o.totalAmount}'),
+                    trailing: StatusBadge(status: o.status),
                   );
                 },
               );
             },
+          ),
+              ),
+            ],
           );
         },
       ),
@@ -149,45 +88,4 @@ class OwnerOrdersScreen extends StatelessWidget {
 }
 
 String _shortId(String id) => id.length <= 6 ? id : id.substring(id.length - 6);
-
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.status});
-  final String status;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final (bg, fg, icon) = switch (status) {
-      'pending' => (cs.secondaryContainer, cs.onSecondaryContainer, Icons.schedule),
-      'confirmed' => (cs.primaryContainer, cs.onPrimaryContainer, Icons.check_circle),
-      'preparing' => (cs.tertiaryContainer, cs.onTertiaryContainer, Icons.soup_kitchen),
-      'ready' => (cs.primaryContainer, cs.onPrimaryContainer, Icons.restaurant),
-      'out_for_delivery' => (cs.secondaryContainer, cs.onSecondaryContainer, Icons.delivery_dining),
-      'delivered' => (cs.primaryContainer, cs.onPrimaryContainer, Icons.done_all),
-      'cancelled' => (cs.errorContainer, cs.onErrorContainer, Icons.cancel),
-      _ => (cs.surfaceContainerHighest, cs.onSurface, Icons.info_outline),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: fg),
-          const SizedBox(width: 6),
-          Text(
-            status.replaceAll('_', ' '),
-            style: Theme.of(context)
-                .textTheme
-                .labelMedium
-                ?.copyWith(color: fg, fontWeight: FontWeight.w700),
-          ),
-        ],
-      ),
-    );
-  }
-}
 

@@ -6,6 +6,7 @@ import '../../models/order_item.dart';
 import '../../services/order_items_service.dart';
 import '../../services/orders_query_service.dart';
 import '../../services/orders_service.dart';
+import '../../theme/app_theme.dart';
 import '../../widgets/order_review_section.dart';
 import '../../widgets/order_route_map.dart';
 
@@ -31,7 +32,15 @@ class CustomerOrderDetailScreen extends StatelessWidget {
         final showReview = currentOrder.status == 'delivered' && isMine;
 
         return Scaffold(
-          appBar: AppBar(title: Text('Order ${_shortId(currentOrder.id)}')),
+          appBar: AppBar(
+            title: Text('Order ${_shortId(currentOrder.id)}'),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: Center(child: StatusBadge(status: currentOrder.status)),
+              ),
+            ],
+          ),
           body: FutureBuilder<List<OrderItem>>(
             future: OrderItemsService.instance.fetchForOrder(currentOrder.id),
             builder: (context, itemsSnap) {
@@ -42,40 +51,49 @@ class CustomerOrderDetailScreen extends StatelessWidget {
                 children: [
                   _StatusProgress(status: currentOrder.status),
                   const SizedBox(height: 12),
-                  _Card(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Status: ${currentOrder.status.replaceAll('_', ' ')}'),
-                        const SizedBox(height: 6),
-                        Text('Total: Rs ${currentOrder.totalAmount}'),
-                        if (currentOrder.dropoffAddress != null &&
-                            currentOrder.dropoffAddress!.trim().isNotEmpty) ...[
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Status: ${currentOrder.status.replaceAll('_', ' ')}'),
                           const SizedBox(height: 6),
-                          Text('Address: ${currentOrder.dropoffAddress}'),
+                          Text('Total: Rs ${currentOrder.totalAmount}'),
+                          if (currentOrder.dropoffAddress != null &&
+                              currentOrder.dropoffAddress!.trim().isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Text('Address: ${currentOrder.dropoffAddress}'),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                   if (showRouteMap) ...[
                     const SizedBox(height: 12),
-                    _Card(
-                      child: OrderRouteMap(
-                        restaurantId: currentOrder.restaurantId,
-                        dropoffLat: currentOrder.dropoffLat!,
-                        dropoffLng: currentOrder.dropoffLng!,
-                        courierLat: currentOrder.courierLat,
-                        courierLng: currentOrder.courierLng,
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: OrderRouteMap(
+                          restaurantId: currentOrder.restaurantId,
+                          dropoffLat: currentOrder.dropoffLat!,
+                          dropoffLng: currentOrder.dropoffLng!,
+                          courierLat: currentOrder.courierLat,
+                          courierLng: currentOrder.courierLng,
+                        ),
                       ),
                     ),
                   ],
                   if (showReview) ...[
                     const SizedBox(height: 12),
-                    _Card(
-                      child: OrderReviewSection(
-                        order: currentOrder,
-                        items: items,
-                        customerId: userId,
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: OrderReviewSection(
+                          order: currentOrder,
+                          items: items,
+                          customerId: userId,
+                        ),
                       ),
                     ),
                   ],
@@ -83,23 +101,25 @@ class CustomerOrderDetailScreen extends StatelessWidget {
                   Text('Items', style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 8),
                   if (!itemsSnap.hasData)
-                    const _Card(
+                    const Card(
                       child: Padding(
                         padding: EdgeInsets.all(16),
                         child: Center(child: CircularProgressIndicator()),
                       ),
                     )
                   else if (items.isEmpty)
-                    const _Card(
+                    const Card(
                       child: Padding(
                         padding: EdgeInsets.all(16),
                         child: Text('No items found for this order'),
                       ),
                     )
                   else
-                    _Card(
-                      child: Column(
-                        children: items
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                        child: Column(
+                          children: items
                             .map(
                               (it) => Padding(
                                 padding: const EdgeInsets.symmetric(vertical: 8),
@@ -118,6 +138,7 @@ class CustomerOrderDetailScreen extends StatelessWidget {
                               ),
                             )
                             .toList(),
+                        ),
                       ),
                     ),
                   const SizedBox(height: 16),
@@ -153,20 +174,6 @@ class CustomerOrderDetailScreen extends StatelessWidget {
 }
 
 String _shortId(String id) => id.length <= 6 ? id : id.substring(id.length - 6);
-
-class _Card extends StatelessWidget {
-  const _Card({required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(padding: const EdgeInsets.all(12), child: child),
-    );
-  }
-}
 
 class _StatusProgress extends StatelessWidget {
   const _StatusProgress({required this.status});

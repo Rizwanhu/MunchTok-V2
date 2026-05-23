@@ -10,6 +10,8 @@ import '../../bloc/cart_cubit.dart';
 import '../../bloc/cart_state.dart';
 import '../../models/feed_reel.dart';
 import '../../widgets/restaurant_rating_badge.dart';
+import '../../widgets/munch_ui.dart';
+import '../../widgets/dish_promo_badges.dart';
 import '../../services/customer_feed_service.dart';
 import '../../services/reel_video_pool.dart';
 
@@ -112,25 +114,15 @@ class _DiscoveryFeedScreenState extends State<DiscoveryFeedScreen> {
           foregroundColor: AppColors.textPrimary,
           title: Text('Feed', style: GoogleFonts.dmSans(fontWeight: FontWeight.w700)),
         ),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _error!,
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.dmSans(color: AppColors.textSecondary),
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: _loadFeed,
-                  style: FilledButton.styleFrom(backgroundColor: AppColors.accent),
-                  child: const Text('Retry'),
-                ),
-              ],
-            ),
+        body: MunchEmptyState(
+          icon: Icons.wifi_off_rounded,
+          title: 'Could not load feed',
+          subtitle: _error!.length > 120 ? '${_error!.substring(0, 120)}…' : _error,
+          action: GradientButton(
+            label: 'Retry',
+            icon: Icons.refresh_rounded,
+            width: 200,
+            onTap: _loadFeed,
           ),
         ),
       );
@@ -139,74 +131,17 @@ class _DiscoveryFeedScreenState extends State<DiscoveryFeedScreen> {
     if (_reels.isEmpty) {
       return Scaffold(
         backgroundColor: AppColors.bg,
-        appBar: AppBar(
-          backgroundColor: AppColors.bg,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          title: Row(
-            children: [
-              Text(
-                'For You',
-                style: GoogleFonts.bebasNeue(
-                  fontSize: 22,
-                  color: Colors.white,
-                  letterSpacing: 1.5,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Container(
-                width: 6,
-                height: 6,
-                decoration: const BoxDecoration(
-                  color: AppColors.accent,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.refresh_rounded, color: Colors.white),
-              onPressed: _loadFeed,
-            ),
-            _cartAction(context),
-            GestureDetector(
-              onTap: () => Navigator.pushNamed(context, '/customer/search'),
-              child: Container(
-                margin: const EdgeInsets.only(right: 16),
-                padding: const EdgeInsets.all(10),
-                child: const Icon(Icons.search_rounded, color: Colors.white, size: 26),
-              ),
-            ),
-          ],
-        ),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.restaurant_menu, size: 64, color: AppColors.textMuted),
-                const SizedBox(height: 16),
-                Text(
-                  'No dishes in the feed yet',
-                  style: GoogleFonts.dmSans(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'When restaurant owners add dishes with media, they appear here for customers.',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.dmSans(
-                    color: AppColors.textSecondary,
-                    height: 1.45,
-                  ),
-                ),
-              ],
-            ),
+        appBar: _buildAppBar(solid: true),
+        body: MunchEmptyState(
+          icon: Icons.restaurant_menu_outlined,
+          title: 'No dishes in the feed yet',
+          subtitle:
+              'When restaurant owners add dishes with video, they appear here for customers.',
+          action: GradientButton(
+            label: 'Refresh',
+            icon: Icons.refresh_rounded,
+            width: 200,
+            onTap: _loadFeed,
           ),
         ),
       );
@@ -264,49 +199,18 @@ class _DiscoveryFeedScreenState extends State<DiscoveryFeedScreen> {
     return BlocBuilder<CartCubit, CartState>(
       builder: (context, cart) {
         final n = cart.totalQuantity;
-        return GestureDetector(
+        return _FeedGlassIconButton(
+          icon: Icons.shopping_bag_outlined,
           onTap: () => Navigator.pushNamed(context, '/customer/cart'),
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                margin: const EdgeInsets.only(right: 6),
-                padding: const EdgeInsets.all(10),
-                child: const Icon(Icons.shopping_bag_outlined, color: Colors.white, size: 26),
-              ),
-              if (n > 0)
-                Positioned(
-                  right: 4,
-                  top: 4,
-                  child: Container(
-                    width: 18,
-                    height: 18,
-                    decoration: const BoxDecoration(
-                      color: AppColors.accent,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Center(
-                      child: Text(
-                        n > 99 ? '99+' : '$n',
-                        style: GoogleFonts.dmSans(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+          badge: n > 0 ? (n > 99 ? '99+' : '$n') : null,
         );
       },
     );
   }
 
-  AppBar _buildAppBar() {
+  AppBar _buildAppBar({bool solid = false}) {
     return AppBar(
-      backgroundColor: Colors.transparent,
+      backgroundColor: solid ? AppColors.bg : Colors.transparent,
       elevation: 0,
       title: Row(
         children: [
@@ -330,23 +234,82 @@ class _DiscoveryFeedScreenState extends State<DiscoveryFeedScreen> {
         ],
       ),
       actions: [
-        IconButton(
-          icon: const Icon(Icons.refresh_rounded, color: Colors.white),
-          onPressed: _loadFeed,
+        _FeedGlassIconButton(
+          icon: Icons.refresh_rounded,
+          onTap: _loadFeed,
         ),
         _cartAction(context),
-        GestureDetector(
+        _FeedGlassIconButton(
+          icon: Icons.search_rounded,
           onTap: () => Navigator.pushNamed(context, '/customer/search'),
-          child: Container(
-            margin: const EdgeInsets.only(right: 16),
-            padding: const EdgeInsets.all(10),
-            child: const Icon(Icons.search_rounded, color: Colors.white, size: 26),
-          ),
+          margin: const EdgeInsets.only(right: 12),
         ),
       ],
     );
   }
+}
 
+/// Frosted circular control for feed top bar and side rail.
+class _FeedGlassIconButton extends StatelessWidget {
+  const _FeedGlassIconButton({
+    required this.icon,
+    required this.onTap,
+    this.badge,
+    this.margin,
+  });
+
+  final IconData icon;
+  final VoidCallback onTap;
+  final String? badge;
+  final EdgeInsetsGeometry? margin;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: margin ?? const EdgeInsets.only(right: 4),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.42),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+              ),
+              child: Icon(icon, color: Colors.white, size: 22),
+            ),
+            if (badge != null)
+              Positioned(
+                right: -2,
+                top: -2,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                  decoration: const BoxDecoration(
+                    color: AppColors.accent,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Text(
+                      badge!,
+                      style: GoogleFonts.dmSans(
+                        color: Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 List<String> _chipLabels(FeedReel reel) {
@@ -489,9 +452,9 @@ class _DishVideoCardState extends State<_DishVideoCard> with SingleTickerProvide
                   return Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.55),
+                      color: Colors.black.withValues(alpha: 0.5),
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: Colors.white.withOpacity(0.2), width: 0.5),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
                     ),
                     child: Text(
                       tag,
@@ -510,8 +473,16 @@ class _DishVideoCardState extends State<_DishVideoCard> with SingleTickerProvide
             left: 0,
             right: 0,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 80, 90),
-              child: Column(
+              padding: const EdgeInsets.fromLTRB(16, 0, 76, 88),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  color: Colors.black.withValues(alpha: 0.38),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                  child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -533,7 +504,7 @@ class _DishVideoCardState extends State<_DishVideoCard> with SingleTickerProvide
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.dmSans(
-                            color: Colors.white.withOpacity(0.85),
+                            color: Colors.white.withValues(alpha: 0.85),
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                           ),
@@ -559,6 +530,10 @@ class _DishVideoCardState extends State<_DishVideoCard> with SingleTickerProvide
                       height: 1.1,
                     ),
                   ),
+                  if (dish.hasActivePromo) ...[
+                    const SizedBox(height: 8),
+                    DishPromoBadges(dish: dish, compact: true, light: true),
+                  ],
                   const SizedBox(height: 6),
                   Row(
                     children: [
@@ -583,7 +558,7 @@ class _DishVideoCardState extends State<_DishVideoCard> with SingleTickerProvide
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.dmSans(
-                            color: Colors.white.withOpacity(0.65),
+                            color: Colors.white.withValues(alpha: 0.65),
                             fontSize: 12,
                             height: 1.25,
                           ),
@@ -591,12 +566,12 @@ class _DishVideoCardState extends State<_DishVideoCard> with SingleTickerProvide
                       ),
                     ],
                   ),
-                  if (dish.deliveryFee == 0) ...[
+                  if (dish.displayDeliveryFee == 0) ...[
                     const SizedBox(height: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF22C55E).withOpacity(0.9),
+                        color: const Color(0xFF22C55E).withValues(alpha: 0.92),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
@@ -609,12 +584,12 @@ class _DishVideoCardState extends State<_DishVideoCard> with SingleTickerProvide
                         ),
                       ),
                     ),
-                  ] else if (dish.deliveryFee > 0) ...[
+                  ] else if (dish.displayDeliveryFee > 0) ...[
                     const SizedBox(height: 8),
                     Text(
-                      'Delivery Rs ${dish.deliveryFee.round()}',
+                      'Delivery Rs ${dish.displayDeliveryFee.round()}',
                       style: GoogleFonts.dmSans(
-                        color: Colors.white.withOpacity(0.75),
+                        color: Colors.white.withValues(alpha: 0.75),
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
@@ -623,12 +598,18 @@ class _DishVideoCardState extends State<_DishVideoCard> with SingleTickerProvide
                   const SizedBox(height: 14),
                   Row(
                     children: [
-                      Text(
-                        'PKR ${dish.price.round()}',
-                        style: GoogleFonts.bebasNeue(
+                      DishPromoPriceRow(
+                        dish: dish,
+                        priceStyle: GoogleFonts.bebasNeue(
                           color: Colors.white,
                           fontSize: 30,
                           letterSpacing: 1,
+                        ),
+                        strikeStyle: GoogleFonts.bebasNeue(
+                          color: Colors.white70,
+                          fontSize: 20,
+                          letterSpacing: 0.5,
+                          decoration: TextDecoration.lineThrough,
                         ),
                       ),
                       const SizedBox(width: 16),
@@ -646,7 +627,7 @@ class _DishVideoCardState extends State<_DishVideoCard> with SingleTickerProvide
                             borderRadius: BorderRadius.circular(30),
                             boxShadow: [
                               BoxShadow(
-                                color: (_showAdded ? AppColors.success : AppColors.accent).withOpacity(0.45),
+                                color: (_showAdded ? AppColors.success : AppColors.accent).withValues(alpha: 0.45),
                                 blurRadius: 16,
                                 offset: const Offset(0, 6),
                               ),
@@ -676,6 +657,8 @@ class _DishVideoCardState extends State<_DishVideoCard> with SingleTickerProvide
                     ],
                   ),
                 ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -1070,20 +1053,27 @@ class _ActionButton extends StatelessWidget {
       child: Column(
         children: [
           Container(
-            width: 46,
-            height: 46,
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.4),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white.withOpacity(0.12), width: 0.5),
+              color: Colors.black.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.25),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
+                ),
+              ],
             ),
             child: Icon(icon, color: color, size: 22),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 5),
           Text(
             label,
             style: GoogleFonts.dmSans(
-              color: Colors.white.withOpacity(0.75),
+              color: Colors.white.withValues(alpha: 0.8),
               fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
@@ -1102,16 +1092,23 @@ class _ScrollDots extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const maxDots = 10;
+    final visible = count <= maxDots ? count : maxDots;
+    final start = count <= maxDots
+        ? 0
+        : (current - visible ~/ 2).clamp(0, count - visible);
+
     return Column(
-      children: List.generate(count, (i) {
-        final isActive = i == current;
+      children: List.generate(visible, (i) {
+        final index = start + i;
+        final isActive = index == current;
         return AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           margin: const EdgeInsets.symmetric(vertical: 2),
-          width: 3,
-          height: isActive ? 18 : 6,
+          width: isActive ? 4 : 3,
+          height: isActive ? 20 : 6,
           decoration: BoxDecoration(
-            color: isActive ? AppColors.accent : Colors.white.withOpacity(0.3),
+            color: isActive ? AppColors.accent : Colors.white.withValues(alpha: 0.28),
             borderRadius: BorderRadius.circular(4),
           ),
         );

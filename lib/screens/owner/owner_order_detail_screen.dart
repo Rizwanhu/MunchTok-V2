@@ -6,6 +6,7 @@ import '../../services/order_items_service.dart';
 import '../../services/orders_query_service.dart';
 import '../../services/orders_service.dart';
 import '../../services/reviews_service.dart';
+import '../../theme/app_theme.dart';
 import '../../widgets/order_route_map.dart';
 import '../../widgets/review_display.dart';
 
@@ -85,62 +86,79 @@ class _OwnerOrderDetailScreenState extends State<OwnerOrderDetailScreen> {
         final showCustomerReview = order.status == 'delivered';
 
         return Scaffold(
-          appBar: AppBar(title: Text('Order ${_shortId(order.id)}')),
+          appBar: AppBar(
+            title: Text('Order ${_shortId(order.id)}'),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: Center(child: StatusBadge(status: order.status)),
+              ),
+            ],
+          ),
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
               _StatusProgress(status: order.status),
               const SizedBox(height: 12),
-              _Card(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Status: ${order.status.replaceAll('_', ' ')}'),
-                    const SizedBox(height: 6),
-                    Text('Total: Rs ${order.totalAmount}'),
-                    const SizedBox(height: 6),
-                    if (order.dropoffAddress != null &&
-                        order.dropoffAddress!.trim().isNotEmpty)
-                      Text('Address: ${order.dropoffAddress}'),
-                  ],
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Status: ${order.status.replaceAll('_', ' ')}'),
+                      const SizedBox(height: 6),
+                      Text('Total: Rs ${order.totalAmount}'),
+                      const SizedBox(height: 6),
+                      if (order.dropoffAddress != null &&
+                          order.dropoffAddress!.trim().isNotEmpty)
+                        Text('Address: ${order.dropoffAddress}'),
+                    ],
+                  ),
                 ),
               ),
               if (showRouteMap) ...[
                 const SizedBox(height: 12),
-                _Card(
-                  child: OrderRouteMap(
-                    restaurantId: order.restaurantId,
-                    dropoffLat: order.dropoffLat!,
-                    dropoffLng: order.dropoffLng!,
-                    courierLat: order.courierLat,
-                    courierLng: order.courierLng,
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: OrderRouteMap(
+                      restaurantId: order.restaurantId,
+                      dropoffLat: order.dropoffLat!,
+                      dropoffLng: order.dropoffLng!,
+                      courierLat: order.courierLat,
+                      courierLng: order.courierLng,
+                    ),
                   ),
                 ),
               ],
               if (showCustomerReview) ...[
                 const SizedBox(height: 12),
-                _Card(
-                  child: FutureBuilder<ReviewRecord?>(
-                    future: ReviewsService.instance.fetchReviewForOrderId(order.id),
-                    builder: (context, reviewSnap) {
-                      if (!reviewSnap.hasData) {
-                        return const Padding(
-                          padding: EdgeInsets.all(12),
-                          child: Center(child: CircularProgressIndicator()),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: FutureBuilder<ReviewRecord?>(
+                      future: ReviewsService.instance.fetchReviewForOrderId(order.id),
+                      builder: (context, reviewSnap) {
+                        if (!reviewSnap.hasData) {
+                          return const Padding(
+                            padding: EdgeInsets.all(12),
+                            child: Center(child: CircularProgressIndicator()),
+                          );
+                        }
+                        final review = reviewSnap.data;
+                        if (review == null) {
+                          return Text(
+                            'No customer review yet for this order.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          );
+                        }
+                        return OrderReviewDisplay(
+                          review: review,
+                          title: 'Customer review',
                         );
-                      }
-                      final review = reviewSnap.data;
-                      if (review == null) {
-                        return Text(
-                          'No customer review yet for this order.',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        );
-                      }
-                      return OrderReviewDisplay(
-                        review: review,
-                        title: 'Customer review',
-                      );
-                    },
+                      },
+                    ),
                   ),
                 ),
               ],
@@ -151,7 +169,7 @@ class _OwnerOrderDetailScreenState extends State<OwnerOrderDetailScreen> {
                 future: OrderItemsService.instance.fetchForOrder(order.id),
                 builder: (context, itemsSnap) {
                   if (!itemsSnap.hasData) {
-                    return const _Card(
+                    return const Card(
                       child: Padding(
                         padding: EdgeInsets.all(16),
                         child: Center(child: CircularProgressIndicator()),
@@ -160,16 +178,18 @@ class _OwnerOrderDetailScreenState extends State<OwnerOrderDetailScreen> {
                   }
                   final items = itemsSnap.data ?? const [];
                   if (items.isEmpty) {
-                    return const _Card(
+                    return const Card(
                       child: Padding(
                         padding: EdgeInsets.all(16),
                         child: Text('No items found for this order'),
                       ),
                     );
                   }
-                  return _Card(
-                    child: Column(
-                      children: items
+                  return Card(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                      child: Column(
+                        children: items
                           .map(
                             (it) => Padding(
                               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -186,26 +206,17 @@ class _OwnerOrderDetailScreenState extends State<OwnerOrderDetailScreen> {
                             ),
                           )
                           .toList(),
+                      ),
                     ),
                   );
                 },
               ),
               const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: FilledButton(
-                  onPressed: next == null || _busy
-                      ? null
-                      : () => _advance(order),
-                  child: _busy
-                      ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(next == null ? 'Completed' : 'Advance to $next'),
-                ),
+              GradientButton(
+                label: next == null ? 'Completed' : 'Advance to $next',
+                icon: Icons.arrow_forward_rounded,
+                isLoading: _busy,
+                onTap: next == null || _busy ? null : () => _advance(order),
               ),
               const SizedBox(height: 12),
               SizedBox(
@@ -225,20 +236,6 @@ class _OwnerOrderDetailScreenState extends State<OwnerOrderDetailScreen> {
 }
 
 String _shortId(String id) => id.length <= 6 ? id : id.substring(id.length - 6);
-
-class _Card extends StatelessWidget {
-  const _Card({required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(padding: const EdgeInsets.all(12), child: child),
-    );
-  }
-}
 
 class _StatusProgress extends StatelessWidget {
   const _StatusProgress({required this.status});

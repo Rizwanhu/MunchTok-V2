@@ -1,3 +1,5 @@
+import 'promo_code.dart';
+
 class Dish {
   const Dish({
     required this.id,
@@ -10,6 +12,7 @@ class Dish {
     this.dietaryFlags = const [],
     this.cuisine,
     this.popularityScore = 0,
+    this.activePromo,
   });
 
   final String id;
@@ -22,6 +25,34 @@ class Dish {
   final List<String> dietaryFlags;
   final String? cuisine;
   final int popularityScore;
+  final PromoCode? activePromo;
+
+  bool get hasActivePromo => activePromo != null && activePromo!.isLive;
+
+  num get displayPrice =>
+      hasActivePromo ? activePromo!.effectivePrice(price) : price;
+
+  num get displayDeliveryFee => hasActivePromo
+      ? activePromo!.effectiveDeliveryFee(deliveryFee)
+      : deliveryFee;
+
+  Dish copyWith({PromoCode? activePromo, bool clearPromo = false}) {
+    return Dish(
+      id: id,
+      restaurantId: restaurantId,
+      name: name,
+      price: price,
+      mediaUrl: mediaUrl,
+      deliveryFee: deliveryFee,
+      description: description,
+      dietaryFlags: dietaryFlags,
+      cuisine: cuisine,
+      popularityScore: popularityScore,
+      activePromo: clearPromo ? null : (activePromo ?? this.activePromo),
+    );
+  }
+
+  Dish withPromo(PromoCode? promo) => copyWith(activePromo: promo, clearPromo: promo == null);
 
   factory Dish.fromJson(Map<String, dynamic> json) {
     return Dish(
@@ -76,4 +107,3 @@ class Dish {
     return null;
   }
 }
-

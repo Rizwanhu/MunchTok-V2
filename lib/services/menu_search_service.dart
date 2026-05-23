@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/dish.dart';
 import '../models/menu_search_filters.dart';
 import 'ai_service.dart';
+import 'promo_service.dart';
 
 class MenuSearchOutcome {
   const MenuSearchOutcome({
@@ -76,6 +77,12 @@ class MenuSearchService {
     candidates = _sortCandidates(candidates, filters);
 
     final dishes = candidates.map(Dish.fromJson).toList();
+    final promos = await PromoService.instance.fetchActiveForDishes(
+      dishes.map((d) => d.id).toList(),
+    );
+    final dishesWithPromos = dishes
+        .map((d) => d.withPromo(promos[d.id]))
+        .toList();
     final forRank = candidates.take(80).toList();
 
     onStage?.call('Ranking best matches…');
@@ -87,7 +94,7 @@ class MenuSearchService {
       maxReturn: 40,
     );
 
-    final ordered = _orderByRankedIds(dishes, rankedIds);
+    final ordered = _orderByRankedIds(dishesWithPromos, rankedIds);
 
     return MenuSearchOutcome(
       query: query,

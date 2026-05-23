@@ -8,6 +8,8 @@ import '../../bloc/cart_state.dart';
 import '../../services/location_service.dart';
 import '../../services/orders_service.dart';
 import '../../services/payment_service.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/munch_ui.dart';
 import '../../widgets/osm_location_picker.dart';
 import 'order_confirmation_screen.dart';
 
@@ -131,8 +133,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return BlocBuilder<CartCubit, CartState>(
       builder: (context, cart) {
         if (cart.items.isEmpty) {
-          return const Scaffold(
-            body: Center(child: Text('Your cart is empty')),
+          return Scaffold(
+            appBar: AppBar(title: const Text('Checkout')),
+            body: const MunchEmptyState(
+              icon: Icons.shopping_bag_outlined,
+              title: 'Nothing to checkout',
+              subtitle: 'Add items to your cart first.',
+            ),
           );
         }
 
@@ -143,89 +150,84 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         return Scaffold(
           appBar: AppBar(title: const Text('Checkout')),
           body: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
             children: [
-              Text(
-                'Delivery location',
-                style: Theme.of(context).textTheme.titleMedium,
+              const MunchScreenIntro(
+                title: 'Almost there',
+                subtitle: 'Pick your drop-off point and confirm payment',
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Tap the map for a precise drop-off point, or use My location.',
-                style: Theme.of(context).textTheme.bodySmall,
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Delivery location',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Tap the map for a precise drop-off point, or use My location.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 10),
+                      OsmLocationPicker(
+                        selected: _dropoff,
+                        initialCenter: _dropoff,
+                        onSelected: (p) => setState(() => _dropoff = p),
+                        onPlaceLabel: (label) {
+                          if (_address.text.trim().isEmpty) {
+                            _address.text = label.split(',').first.trim();
+                          }
+                        },
+                        height: 240,
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: _address,
+                        decoration: const InputDecoration(
+                          labelText: 'Address label',
+                          hintText: 'e.g. Home — 12 Main St, Apt 4',
+                          border: OutlineInputBorder(),
+                        ),
+                        minLines: 2,
+                        maxLines: 3,
+                        textInputAction: TextInputAction.done,
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(height: 10),
-              OsmLocationPicker(
-                selected: _dropoff,
-                initialCenter: _dropoff,
-                onSelected: (p) => setState(() => _dropoff = p),
-                onPlaceLabel: (label) {
-                  if (_address.text.trim().isEmpty) {
-                    _address.text = label.split(',').first.trim();
-                  }
-                },
-                height: 240,
+              const SizedBox(height: 12),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      _Row(label: 'Subtotal', value: 'Rs $subtotal'),
+                      const SizedBox(height: 8),
+                      _Row(
+                        label: 'Delivery fee',
+                        value: deliveryFee == 0 ? 'Free' : 'Rs $deliveryFee',
+                      ),
+                      const Divider(height: 24),
+                      _Row(label: 'Total', value: 'Rs $total', bold: true),
+                    ],
+                  ),
+                ),
               ),
               const SizedBox(height: 16),
-              TextField(
-                controller: _address,
-                decoration: const InputDecoration(
-                  labelText: 'Address label',
-                  hintText: 'e.g. Home — 12 Main St, Apt 4',
-                  border: OutlineInputBorder(),
-                ),
-                minLines: 2,
-                maxLines: 3,
-                textInputAction: TextInputAction.done,
-              ),
-              const SizedBox(height: 16),
-              _Card(
-                child: Column(
-                  children: [
-                    _Row(label: 'Subtotal', value: 'Rs $subtotal'),
-                    const SizedBox(height: 8),
-                    _Row(
-                      label: 'Delivery fee',
-                      value: deliveryFee == 0 ? 'Free' : 'Rs $deliveryFee',
-                    ),
-                    const Divider(height: 24),
-                    _Row(label: 'Total', value: 'Rs $total', bold: true),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                height: 48,
-                child: FilledButton(
-                  onPressed: _busy ? null : () => _placeOrder(cart),
-                  child:
-                      _busy
-                          ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                          : Text(kIsWeb ? 'Place order' : 'Pay & place order'),
-                ),
+              GradientButton(
+                label: kIsWeb ? 'Place order' : 'Pay & place order',
+                icon: Icons.lock_outline_rounded,
+                isLoading: _busy,
+                onTap: _busy ? null : () => _placeOrder(cart),
               ),
             ],
           ),
         );
       },
-    );
-  }
-}
-
-class _Card extends StatelessWidget {
-  const _Card({required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(padding: const EdgeInsets.all(16), child: child),
     );
   }
 }

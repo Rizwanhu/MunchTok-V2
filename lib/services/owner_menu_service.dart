@@ -147,7 +147,7 @@ class OwnerMenuService {
     return _db.storage.from(bucket).getPublicUrl(path);
   }
 
-  Future<void> createDish({
+  Future<String> createDish({
     required String restaurantId,
     required String name,
     required num price,
@@ -156,7 +156,7 @@ class OwnerMenuService {
     String? description,
     List<String> dietaryFlags = const [],
   }) async {
-    await _db.from('dishes').insert({
+    final inserted = await _db.from('dishes').insert({
       'restaurant_id': restaurantId,
       'name': name,
       'description': description,
@@ -164,7 +164,8 @@ class OwnerMenuService {
       'media_url': mediaUrl,
       'delivery_fee': deliveryFee,
       'dietary_flags': dietaryFlags,
-    });
+    }).select('id').single();
+    return inserted['id'].toString();
   }
 
   Future<void> updateDish({

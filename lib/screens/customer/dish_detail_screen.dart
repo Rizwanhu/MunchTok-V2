@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../bloc/cart_cubit.dart';
 import '../../models/dish.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/dish_promo_badges.dart';
 
 class DishDetailScreen extends StatelessWidget {
   const DishDetailScreen({super.key, required this.dish});
@@ -54,14 +55,45 @@ class DishDetailScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'PKR ${dish.price}',
-                  style: GoogleFonts.bebasNeue(
-                    color: AppColors.accent,
-                    fontSize: 36,
-                    letterSpacing: 0.5,
-                  ),
+                if (dish.hasActivePromo) ...[
+                  DishPromoBadges(dish: dish),
+                  const SizedBox(height: 10),
+                ],
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      'PKR ${dish.displayPrice.round()}',
+                      style: GoogleFonts.bebasNeue(
+                        color: AppColors.accent,
+                        fontSize: 36,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    if (dish.displayPrice < dish.price) ...[
+                      const SizedBox(width: 10),
+                      Text(
+                        'PKR ${dish.price.round()}',
+                        style: GoogleFonts.bebasNeue(
+                          color: AppColors.textMuted,
+                          fontSize: 22,
+                          decoration: TextDecoration.lineThrough,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
+                if (dish.displayDeliveryFee == 0 && dish.deliveryFee > 0) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Free delivery with active promo',
+                    style: GoogleFonts.dmSans(
+                      color: AppColors.success,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
                 if (dish.cuisine != null && dish.cuisine!.trim().isNotEmpty) ...[
                   const SizedBox(height: 6),
                   Text(

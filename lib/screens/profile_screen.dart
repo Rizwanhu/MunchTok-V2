@@ -4,6 +4,8 @@ import 'package:image_picker/image_picker.dart';
 import '../app_root.dart';
 import '../services/auth_service.dart';
 import '../services/database_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/munch_ui.dart';
 import '../widgets/theme_mode_picker_card.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -118,43 +120,60 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+      return Scaffold(
+        appBar: AppBar(title: const Text('Profile')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_authService.currentUser == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Profile')),
+        body: const MunchEmptyState(
+          icon: Icons.login_rounded,
+          title: 'Sign in to view profile',
+          subtitle: 'Create an account or log in to manage your details.',
+        ),
       );
     }
 
     final String name = _profileData?['name'] ?? 'Unknown';
     final String email = _authService.currentUser?.email ?? 'Unknown';
-    final String? imageUrl = _profileData?['image_url']; // Will be null unless you add it to the DB schema
+    final String? imageUrl = _profileData?['image_url'];
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Profile'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: _handleLogout,
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Profile')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
+          const MunchScreenIntro(
+            title: 'Your profile',
+            subtitle: 'Account details and app preferences',
+          ),
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(18),
               child: Column(
                 children: [
                   Stack(
                     alignment: Alignment.bottomRight,
                     children: [
                       CircleAvatar(
-                        radius: 56,
-                        backgroundColor: Colors.grey.shade200,
+                        radius: 52,
+                        backgroundColor: isDark
+                            ? AppColors.surfaceAlt
+                            : Theme.of(context).colorScheme.primaryContainer,
                         backgroundImage:
                             imageUrl != null ? NetworkImage(imageUrl) : null,
                         child: imageUrl == null
-                            ? const Icon(Icons.person, size: 56, color: Colors.grey)
+                            ? Icon(
+                                Icons.person_rounded,
+                                size: 52,
+                                color: isDark
+                                    ? AppColors.accent
+                                    : Theme.of(context).colorScheme.primary,
+                              )
                             : null,
                       ),
                       if (_isUploading)
@@ -167,9 +186,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       else
                         CircleAvatar(
                           backgroundColor: Theme.of(context).colorScheme.primary,
-                          radius: 20,
+                          radius: 18,
                           child: IconButton(
-                            icon: const Icon(Icons.edit, color: Colors.white, size: 20),
+                            padding: EdgeInsets.zero,
+                            icon: const Icon(Icons.camera_alt_outlined, color: Colors.white, size: 18),
                             onPressed: _pickAndUploadImage,
                           ),
                         ),
@@ -188,8 +208,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           const ThemeModePickerCard(),
+          const SizedBox(height: 14),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Account', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: OutlinedButton.icon(
+                      onPressed: _handleLogout,
+                      icon: const Icon(Icons.logout_rounded),
+                      label: const Text('Log out'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );

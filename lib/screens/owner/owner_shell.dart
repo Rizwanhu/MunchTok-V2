@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/munch_ui.dart';
 import 'owner_orders_screen.dart';
 import 'owner_menu_screen.dart';
 import 'owner_profile_screen.dart';
@@ -24,16 +25,27 @@ class _OwnerShellState extends State<OwnerShell> {
 
     return Scaffold(
       body: pages[_index],
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: MunchShellNavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.list_alt), label: 'Orders'),
-          NavigationDestination(icon: Icon(Icons.restaurant_menu), label: 'Menu'),
-          NavigationDestination(icon: Icon(Icons.person), label: 'Profile'),
+          NavigationDestination(
+            icon: Icon(Icons.receipt_long_outlined),
+            selectedIcon: Icon(Icons.receipt_long),
+            label: 'Orders',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.restaurant_menu_outlined),
+            selectedIcon: Icon(Icons.restaurant_menu),
+            label: 'Menu',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Profile',
+          ),
         ],
       ),
     );
   }
 }
-

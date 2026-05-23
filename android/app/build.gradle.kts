@@ -35,6 +35,12 @@ android {
         )
     }
 }
+
+    // OneDrive / Windows often locks lint cache jars and breaks release builds.
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
 }
 
 kotlin {

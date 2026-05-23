@@ -3,9 +3,12 @@ import 'package:flutter/material.dart';
 import '../../models/dish.dart';
 import '../../models/restaurant.dart';
 import '../../services/owner_menu_service.dart';
+import '../../services/promo_service.dart';
 import '../../services/restaurants_service.dart';
 import '../../services/reviews_service.dart';
+import '../../theme/app_theme.dart';
 import '../../widgets/restaurant_rating_badge.dart';
+import '../../widgets/munch_ui.dart';
 import 'owner_add_dish_screen.dart';
 import 'owner_restaurant_edit_screen.dart';
 
@@ -52,6 +55,10 @@ class _OwnerMenuScreenState extends State<OwnerMenuScreen> {
         dishRatings = await ReviewsService.instance.fetchRatingsForDishes(
           dishes.map((d) => d.id).toList(),
         );
+        final promos = await PromoService.instance.fetchActiveForDishes(
+          dishes.map((d) => d.id).toList(),
+        );
+        dishes = dishes.map((d) => d.withPromo(promos[d.id])).toList();
       }
     }
     if (!mounted) return;
@@ -97,7 +104,17 @@ class _OwnerMenuScreenState extends State<OwnerMenuScreen> {
         label: const Text('Add dish'),
       ),
       body: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.only(top: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const MunchScreenIntro(
+              title: 'Your menu',
+              subtitle: 'Manage dishes, delivery fees, and restaurant profile',
+            ),
+            Expanded(
+              child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -194,31 +211,7 @@ class _OwnerMenuScreenState extends State<OwnerMenuScreen> {
             ],
             Expanded(
               child: _future == null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.restaurant_menu,
-                              size: 56,
-                              color: Theme.of(context).colorScheme.outline,
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              'Load your menu',
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Add dishes with video so they appear in the customer feed.',
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
+                  ? const Center(child: CircularProgressIndicator())
                   : FutureBuilder<List<Dish>>(
                       future: _future,
                       builder: (context, snap) {
@@ -227,113 +220,83 @@ class _OwnerMenuScreenState extends State<OwnerMenuScreen> {
                         }
                         final dishes = snap.data ?? const [];
                         if (dishes.isEmpty) {
-                          return Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.no_food_outlined,
-                                    size: 56,
-                                    color: Theme.of(context).colorScheme.outline,
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    'No dishes yet',
-                                    style: Theme.of(context).textTheme.titleLarge,
-                                  ),
-                                  const SizedBox(height: 6),
-                                  const Text(
-                                    'Tap “Add dish” to upload your first menu item.',
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ],
-                              ),
-                            ),
+                          return const MunchEmptyState(
+                            icon: Icons.no_food_outlined,
+                            title: 'No dishes yet',
+                            subtitle: 'Tap “Add dish” to upload your first menu item with video.',
                           );
                         }
                         return ListView.separated(
                           itemCount: dishes.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 12),
+                          separatorBuilder: (_, __) => const SizedBox(height: 10),
                           itemBuilder: (context, i) {
                             final d = dishes[i];
-                            return Card(
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(14),
-                                onTap: () async {
-                                  final id = _activeRestaurantId;
-                                  if (id == null) return;
-                                  final saved = await Navigator.of(context).push<bool>(
-                                    MaterialPageRoute(
-                                      builder: (_) => OwnerAddDishScreen(
-                                        restaurantId: id,
-                                        existing: d,
-                                      ),
+                            return MunchListCard(
+                              onTap: () async {
+                                final id = _activeRestaurantId;
+                                if (id == null) return;
+                                final saved = await Navigator.of(context).push<bool>(
+                                  MaterialPageRoute(
+                                    builder: (_) => OwnerAddDishScreen(
+                                      restaurantId: id,
+                                      existing: d,
                                     ),
-                                  );
-                                  if (saved == true) await _reload();
-                                },
-                                child: Padding(
-                                  padding: const EdgeInsets.all(14),
-                                  child: Row(
+                                  ),
+                                );
+                                if (saved == true) await _reload();
+                              },
+                              leading: const MunchAccentAvatar(
+                                icon: Icons.fastfood_outlined,
+                                radius: 22,
+                              ),
+                              title: d.name,
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
                                     children: [
-                                      CircleAvatar(
-                                        backgroundColor: Theme.of(context)
-                                            .colorScheme
-                                            .secondaryContainer,
-                                        foregroundColor: Theme.of(context)
-                                            .colorScheme
-                                            .onSecondaryContainer,
-                                        child: const Icon(Icons.fastfood),
+                                      Text('Rs ${d.price}'),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        d.deliveryFee == 0
+                                            ? '· Free delivery'
+                                            : '· Delivery Rs ${d.deliveryFee}',
+                                        style: Theme.of(context).textTheme.bodySmall,
                                       ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              d.name,
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .titleMedium,
-                                            ),
-                                            const SizedBox(height: 4),
-                                            Row(
-                                              children: [
-                                                Text('Rs ${d.price}'),
-                                                const SizedBox(width: 8),
-                                                Text(
-                                                  d.deliveryFee == 0
-                                                      ? '· Free delivery'
-                                                      : '· Delivery Rs ${d.deliveryFee}',
-                                                  style: Theme.of(context)
-                                                      .textTheme
-                                                      .bodySmall,
-                                                ),
-                                              ],
-                                            ),
-                                            if (_dishRatings[d.id] != null) ...[
-                                              const SizedBox(height: 4),
-                                              RestaurantRatingBadge(
-                                                summary: _dishRatings[d.id],
-                                                compact: true,
-                                              ),
-                                            ],
-                                          ],
-                                        ),
-                                      ),
-                                      const Icon(Icons.edit_outlined),
                                     ],
                                   ),
-                                ),
+                                  if (d.hasActivePromo) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Promo: ${d.activePromo!.feedLabel}',
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                            color: AppColors.success,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                  ],
+                                  if (_dishRatings[d.id] != null) ...[
+                                    const SizedBox(height: 4),
+                                    RestaurantRatingBadge(
+                                      summary: _dishRatings[d.id],
+                                      compact: true,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              trailing: Icon(
+                                Icons.edit_outlined,
+                                color: Theme.of(context).colorScheme.outline,
                               ),
                             );
                           },
                         );
                       },
                     ),
+            ),
+          ],
+        ),
+              ),
             ),
           ],
         ),

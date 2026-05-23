@@ -11,14 +11,14 @@ class CartState {
 
   num get subtotal => items.fold<num>(
         0,
-        (sum, item) => sum + (item.dish.price * item.quantity),
+        (sum, item) => sum + (item.dish.displayPrice * item.quantity),
       );
 
-  /// Highest per-dish delivery fee in the cart (one delivery charge per order).
+  /// Highest per-dish delivery fee in the cart (promos can zero it out).
   num get deliveryFee {
     if (items.isEmpty) return 0;
     return items
-        .map((e) => e.dish.deliveryFee)
+        .map((e) => e.dish.displayDeliveryFee)
         .fold<num>(0, (max, fee) => fee > max ? fee : max);
   }
 

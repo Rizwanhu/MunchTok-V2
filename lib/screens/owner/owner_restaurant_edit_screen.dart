@@ -5,6 +5,8 @@ import 'package:latlong2/latlong.dart';
 import '../../models/restaurant.dart';
 import '../../services/location_service.dart';
 import '../../services/restaurants_service.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/munch_ui.dart';
 import '../../widgets/osm_location_picker.dart';
 import '../../widgets/owner_reviews_panel.dart';
 
@@ -103,55 +105,95 @@ class _OwnerRestaurantEditScreenState extends State<OwnerRestaurantEditScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
               children: [
-                TextField(
-                  controller: _nameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Restaurant name',
-                    hintText: 'e.g. Pizza Palace',
-                    border: OutlineInputBorder(),
+                const MunchScreenIntro(
+                  title: 'Restaurant profile',
+                  subtitle: 'Name, map pin, and customer reviews',
+                ),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const MunchAccentAvatar(icon: Icons.storefront, radius: 18),
+                            const SizedBox(width: 10),
+                            Text('Basics', style: Theme.of(context).textTheme.titleMedium),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        TextField(
+                          controller: _nameController,
+                          decoration: const InputDecoration(
+                            labelText: 'Restaurant name',
+                            hintText: 'e.g. Pizza Palace',
+                            border: OutlineInputBorder(),
+                          ),
+                          textCapitalization: TextCapitalization.words,
+                        ),
+                      ],
+                    ),
                   ),
-                  textCapitalization: TextCapitalization.words,
+                ),
+                const SizedBox(height: 12),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const MunchAccentAvatar(icon: Icons.location_on_outlined, radius: 18),
+                            const SizedBox(width: 10),
+                            Text('Location', style: Theme.of(context).textTheme.titleMedium),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Set the exact spot customers and couriers will navigate to.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 12),
+                        OsmLocationPicker(
+                          selected: _selected,
+                          initialCenter: _selected,
+                          onSelected: (p) => setState(() => _selected = p),
+                          height: 280,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const MunchAccentAvatar(icon: Icons.star_outline_rounded, radius: 18),
+                            const SizedBox(width: 10),
+                            Text('Ratings & reviews', style: Theme.of(context).textTheme.titleMedium),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        OwnerReviewsPanel(restaurantId: widget.restaurantId),
+                      ],
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 16),
-                Text(
-                  'Restaurant location',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Set the exact spot customers and couriers will navigate to.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 10),
-                OsmLocationPicker(
-                  selected: _selected,
-                  initialCenter: _selected,
-                  onSelected: (p) => setState(() => _selected = p),
-                  height: 280,
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  'Ratings & reviews',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
-                OwnerReviewsPanel(restaurantId: widget.restaurantId),
-                const SizedBox(height: 24),
-                SizedBox(
-                  height: 48,
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: _saving ? null : _save,
-                    child: _saving
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Save restaurant'),
-                  ),
+                GradientButton(
+                  label: 'Save restaurant',
+                  icon: Icons.save_outlined,
+                  isLoading: _saving,
+                  onTap: _saving ? null : _save,
                 ),
               ],
             ),

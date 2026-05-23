@@ -6,6 +6,8 @@ import '../../bloc/cart_cubit.dart';
 import '../../bloc/cart_state.dart';
 import '../../models/order.dart';
 import '../../services/orders_query_service.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/munch_ui.dart';
 import 'checkout_screen.dart';
 
 class CartScreen extends StatelessWidget {
@@ -18,8 +20,13 @@ class CartScreen extends StatelessWidget {
     return BlocBuilder<CartCubit, CartState>(
       builder: (context, state) {
         if (state.items.isEmpty) {
-          return const Scaffold(
-            body: Center(child: Text('Your cart is empty')),
+          return Scaffold(
+            appBar: AppBar(title: const Text('Cart')),
+            body: const MunchEmptyState(
+              icon: Icons.shopping_bag_outlined,
+              title: 'Your cart is empty',
+              subtitle: 'Add dishes from the feed — swipe and tap Add to Cart.',
+            ),
           );
         }
 
@@ -28,19 +35,24 @@ class CartScreen extends StatelessWidget {
             title: const Text('Cart'),
             actions: [
               IconButton(
+                tooltip: 'Clear cart',
                 onPressed: () => context.read<CartCubit>().clear(),
-                icon: const Icon(Icons.delete_outline),
+                icon: const Icon(Icons.delete_outline_rounded),
               ),
             ],
           ),
           body: Column(
             children: [
+              const MunchScreenIntro(
+                title: 'Your cart',
+                subtitle: 'Review items before checkout',
+              ),
               if (customerId != null) _ActiveOrderBanner(customerId: customerId),
               Expanded(
                 child: ListView.separated(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   itemCount: state.items.length + 1,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  separatorBuilder: (_, __) => const SizedBox(height: 10),
                   itemBuilder: (context, i) {
                     if (i == state.items.length) {
                       return _TotalsCard(
@@ -50,13 +62,13 @@ class CartScreen extends StatelessWidget {
                     }
 
                     final item = state.items[i];
-                    return Material(
-                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(12),
+                    return Card(
                       child: Padding(
                         padding: const EdgeInsets.all(12),
                         child: Row(
                           children: [
+                            const MunchAccentAvatar(icon: Icons.fastfood_outlined, radius: 20),
+                            const SizedBox(width: 12),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -66,7 +78,7 @@ class CartScreen extends StatelessWidget {
                                     style: Theme.of(context).textTheme.titleMedium,
                                   ),
                                   const SizedBox(height: 4),
-                                  Text('Rs ${item.dish.price}'),
+                                  Text('Rs ${item.dish.price} each'),
                                 ],
                               ),
                             ),
@@ -127,9 +139,7 @@ class _TotalsCard extends StatelessWidget {
     final deliveryFee = context.read<CartCubit>().state.deliveryFee;
     final total = subtotal + deliveryFee;
 
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(12),
+    return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -142,24 +152,21 @@ class _TotalsCard extends StatelessWidget {
             ),
             const Divider(height: 24),
             _Row(label: 'Total', value: 'Rs $total', bold: true),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: FilledButton(
-                onPressed: () {
-                  if (!isLoggedIn) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Please log in to continue checkout')),
-                    );
-                    return;
-                  }
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const CheckoutScreen()),
+            const SizedBox(height: 14),
+            GradientButton(
+              label: 'Proceed to checkout',
+              icon: Icons.arrow_forward_rounded,
+              onTap: () {
+                if (!isLoggedIn) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Please log in to continue checkout')),
                   );
-                },
-                child: const Text('Checkout'),
-              ),
+                  return;
+                }
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const CheckoutScreen()),
+                );
+              },
             ),
           ],
         ),

@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/feed_reel.dart';
+import 'promo_service.dart';
 import 'reviews_service.dart';
 
 class CustomerFeedService {
@@ -41,10 +42,13 @@ class CustomerFeedService {
         parsed.map((r) => r.dish.restaurantId).where((id) => id.isNotEmpty).toSet().toList();
     final ratings = await ReviewsService.instance.fetchRatingsForRestaurants(restaurantIds);
 
+    final dishIds = parsed.map((r) => r.dish.id).toList();
+    final promos = await PromoService.instance.fetchActiveForDishes(dishIds);
+
     return parsed
         .map(
           (r) => FeedReel(
-            dish: r.dish,
+            dish: r.dish.withPromo(promos[r.dish.id]),
             restaurantName: r.restaurantName,
             restaurantRating: ratings[r.dish.restaurantId],
           ),

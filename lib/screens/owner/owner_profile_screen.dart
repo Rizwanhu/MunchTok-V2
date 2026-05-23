@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_theme.dart';
+import '../../widgets/munch_ui.dart';
 import '../../widgets/theme_mode_picker_card.dart';
 import '../../services/auth_service.dart';
 import '../../app_root.dart';
@@ -14,11 +16,6 @@ class OwnerProfileScreen extends StatefulWidget {
 class _OwnerProfileScreenState extends State<OwnerProfileScreen> {
   final _auth = AuthService();
 
-  @override
-  void dispose() {
-    super.dispose();
-  }
-
   Future<void> _logout() async {
     await _auth.signOut();
     if (!mounted) return;
@@ -30,66 +27,79 @@ class _OwnerProfileScreenState extends State<OwnerProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Owner')),
+      appBar: AppBar(title: const Text('Profile')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    backgroundColor:
-                        Theme.of(context).colorScheme.secondaryContainer,
-                    foregroundColor:
-                        Theme.of(context).colorScheme.onSecondaryContainer,
-                    radius: 24,
-                    child: const Icon(Icons.storefront),
+          const MunchScreenIntro(
+            title: 'Owner hub',
+            subtitle: 'Restaurant settings and account',
+          ),
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              gradient: isDark ? AppColors.accentGradient : null,
+              color: isDark ? null : Theme.of(context).colorScheme.primaryContainer,
+              borderRadius: BorderRadius.circular(18),
+              border: isDark ? null : Border.all(color: Theme.of(context).dividerColor),
+            ),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 28,
+                  backgroundColor: isDark
+                      ? Colors.white.withValues(alpha: 0.15)
+                      : Theme.of(context).colorScheme.primary,
+                  foregroundColor: Colors.white,
+                  child: const Icon(Icons.storefront, size: 28),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Restaurant owner',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              color: isDark ? Colors.white : null,
+                            ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Manage menu, orders, and delivery from one place.',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.85)
+                                  : null,
+                            ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Owner dashboard',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Configure your restaurant and manage orders.',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           const ThemeModePickerCard(),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Account',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
+                  Text('Account', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 10),
                   SizedBox(
-                    height: 48,
                     width: double.infinity,
+                    height: 48,
                     child: OutlinedButton.icon(
                       onPressed: _logout,
-                      icon: const Icon(Icons.logout),
-                      label: const Text('Logout'),
+                      icon: const Icon(Icons.logout_rounded),
+                      label: const Text('Log out'),
                     ),
                   ),
                 ],
@@ -101,4 +111,3 @@ class _OwnerProfileScreenState extends State<OwnerProfileScreen> {
     );
   }
 }
-
